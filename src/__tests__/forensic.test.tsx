@@ -403,11 +403,9 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       await user.click(screen.getByRole('button', { name: /open notifications/i }));
       expect(await screen.findByText(/up next: alert check/i)).toBeInTheDocument();
 
-      // Click Enable Device Push Alerts (in jsdom where Notification may be absent/default, should give clear feedback without crashing)
-      const pushBtn = screen.queryByRole('button', { name: /enable device push alerts/i });
-      if (pushBtn) {
-        await user.click(pushBtn);
-      }
+      // Enable device notifications in jsdom where native notifications may be unsupported.
+      const enableNotifications = screen.queryByRole('button', { name: /^enable$/i });
+      if (enableNotifications) await user.click(enableNotifications);
 
       // Clear all alerts -> persisted in localStorage
       await user.click(screen.getByRole('button', { name: /clear/i }));
@@ -433,6 +431,18 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       const { user } = renderApp();
 
       await user.click(screen.getByTitle(/account & sync/i));
+      const authModes = await screen.findByRole('group', { name: /authentication method/i });
+      await user.click(within(authModes).getByRole('button', { name: /^sign in$/i }));
+
+      const signInPassword = await screen.findByPlaceholderText(/your password/i);
+      await user.type(signInPassword, 'viewablePass123');
+      await user.click(screen.getByRole('button', { name: /show password/i }));
+      expect(signInPassword).toHaveAttribute('type', 'text');
+      expect(signInPassword).toHaveValue('viewablePass123');
+      await user.click(screen.getByRole('button', { name: /hide password/i }));
+      expect(signInPassword).toHaveAttribute('type', 'password');
+      expect(signInPassword).toHaveValue('viewablePass123');
+      await user.clear(signInPassword);
 
       // Switch to Reset -> test Password Reset email call
       await user.click(await screen.findByRole('button', { name: /^reset$/i }));
@@ -516,6 +526,45 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       await reloaded.user.click(screen.getByRole('tab', { name: /install app/i }));
       await reloaded.user.click(screen.getByRole('button', { name: /^install app$/i }));
       expect(await screen.findByText(/install icon/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('12. iPhone Home Screen Install', () => {
+    it('opens the iOS share sheet from Settings to add ALIGN to the Home Screen', async () => {
+      const originalUserAgent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+      const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share');
+      const share = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'userAgent', {
+        configurable: true,
+        value:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+      });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+
+      try {
+        const { user } = renderApp();
+        const mainNav = screen.getByRole('navigation', { name: /main navigation/i });
+        await user.click(within(mainNav).getByRole('button', { name: /settings/i }));
+        await user.click(screen.getByRole('tab', { name: /install app/i }));
+        await user.click(screen.getByRole('button', { name: /share to home screen/i }));
+
+        expect(share).toHaveBeenCalledWith({
+          title: 'ALIGN — Daily & Travel Planner',
+          url: window.location.origin,
+        });
+        expect(screen.getByText(/in the share menu that opens/i)).toBeInTheDocument();
+      } finally {
+        if (originalUserAgent) {
+          Object.defineProperty(navigator, 'userAgent', originalUserAgent);
+        } else {
+          Reflect.deleteProperty(navigator, 'userAgent');
+        }
+        if (originalShare) {
+          Object.defineProperty(navigator, 'share', originalShare);
+        } else {
+          Reflect.deleteProperty(navigator, 'share');
+        }
+      }
     });
   });
 });

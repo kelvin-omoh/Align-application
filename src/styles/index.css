@@ -964,6 +964,26 @@ select.field-input:hover {
   border-color: var(--lemon);
 }
 
+.password-visibility-toggle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  transform: translateY(-50%);
+  border-radius: 10px;
+  color: var(--ink-secondary);
+  z-index: 1;
+  touch-action: manipulation;
+}
+
+.password-visibility-toggle:focus-visible {
+  outline: 2px solid var(--lemon);
+  outline-offset: -3px;
+}
+
 /* Cinematic Tech Boot Loader */
 .boot-overlay {
   position: fixed;

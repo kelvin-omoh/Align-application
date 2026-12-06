@@ -45,6 +45,7 @@ import {
   saveThemeSettings,
   ThemeSettings,
 } from './lib/theme';
+import { showDeviceNotification } from './lib/deviceNotifications';
 
 import type {
   ExecutiveAlert,
@@ -642,9 +643,8 @@ export function App() {
           'Notification' in window &&
           Notification.permission === 'granted'
         ) {
-          new Notification('ALIGN Reminder', {
-            body: rem.title,
-            icon: '/icon-192.svg',
+          void showDeviceNotification('ALIGN Reminder', rem.title).catch(() => {
+            showToast('Could not show the reminder notification. Check device notification settings.');
           });
         }
       });
@@ -854,14 +854,13 @@ export function App() {
     });
   };
 
-  const triggerTestNotification = () => {
-    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
-      new Notification('ALIGN Alert', {
-        body: 'Live alerts are active on your device.',
-        icon: '/icon-192.svg',
-      });
+  const triggerTestNotification = async () => {
+    try {
+      await showDeviceNotification('ALIGN Alert', 'Device notifications are working.');
+      showToast('Test notification sent');
+    } catch {
+      showToast('Could not show the test notification. Check device notification settings.');
     }
-    showToast('Executive test alert dispatched ⚡');
   };
 
   const [showLanding, setShowLanding] = useState<boolean>(() => {
@@ -1298,6 +1297,8 @@ export function App() {
             onClose={() => setNotifOpen(false)}
             alerts={executiveAlerts}
             prefs={notifPrefs}
+            isIosDevice={installEnv.platform === 'ios'}
+            isInstalledPwa={isInstalled}
             onUpdatePrefs={updateNotifPrefs}
             onMarkRead={(id) =>
               setReadAlertIds((prev) => (prev.includes(id) ? prev : [...prev, id]))

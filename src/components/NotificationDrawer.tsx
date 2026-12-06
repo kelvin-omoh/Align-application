@@ -33,11 +33,13 @@ interface NotificationDrawerProps {
   onClose: () => void;
   alerts: ExecutiveAlert[];
   prefs: NotificationPrefs;
+  isIosDevice: boolean;
+  isInstalledPwa: boolean;
   onUpdatePrefs: (patch: Partial<NotificationPrefs>) => void;
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
   onDismiss: (id: string) => void;
-  onTriggerTestAlert: () => void;
+  onTriggerTestAlert: () => Promise<void>;
 }
 
 export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
@@ -45,6 +47,8 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   onClose,
   alerts,
   prefs,
+  isIosDevice,
+  isInstalledPwa,
   onUpdatePrefs,
   onMarkRead,
   onMarkAllRead,
@@ -66,6 +70,13 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
   const requestPushPermission = async () => {
     setStatusMessage(null);
+    if (isIosDevice && !isInstalledPwa) {
+      setStatusMessage(
+        'On iPhone, install ALIGN on your Home Screen first. Device notifications need iOS 16.4 or later.'
+      );
+      return;
+    }
+
     const supportsNativePush =
       typeof window !== 'undefined' &&
       'Notification' in window &&
@@ -79,9 +90,8 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       }
       setPermission('in-app');
       setStatusMessage(
-        'In-app alerts are now active! (Lock-screen push requires HTTPS or adding ALIGN to your Home Screen.)'
+        'In-app alerts are available, but this browser cannot show device notifications. Scheduled reminders only run while ALIGN is open.'
       );
-      onTriggerTestAlert();
       return;
     }
 
@@ -89,19 +99,22 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       const res = await Notification.requestPermission();
       setPermission(res);
       if (res === 'granted') {
-        setStatusMessage('Device alerts enabled!');
-        onTriggerTestAlert();
+        setStatusMessage(
+          'Device permission is enabled. Scheduled reminders require ALIGN to be open.'
+        );
+        await onTriggerTestAlert();
       } else if (res === 'denied') {
         setStatusMessage(
-          'Notifications are blocked in your browser settings. In-app alerts still work here.'
+          'Notifications are blocked. Allow them in iPhone Settings → Notifications → ALIGN.'
         );
       } else {
         setStatusMessage('Permission prompt was dismissed. Tap Enable anytime to try again.');
       }
     } catch {
       setPermission('in-app');
-      setStatusMessage('In-app alerts enabled on this device.');
-      onTriggerTestAlert();
+      setStatusMessage(
+        'Could not request device notifications. In-app alerts remain available while ALIGN is open.'
+      );
     }
   };
 
@@ -232,22 +245,22 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   }}
                 >
                   <ShieldCheck size={14} style={{ color: 'var(--lemon)' }} />
-                  Device Push Alerts
+                  Device Notifications
                 </div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
                   {statusMessage
                     ? statusMessage
                     : permission === 'granted'
-                    ? 'Active on this device — ready for live reminders.'
+                    ? 'Permission granted. Scheduled reminders need ALIGN to stay open.'
                     : permission === 'in-app'
-                    ? 'In-app alerts active! Add ALIGN to Home Screen over HTTPS for lock-screen push.'
+                    ? 'In-app alerts only. Scheduled reminders need ALIGN to stay open.'
                     : permission === 'denied'
                     ? 'Blocked in browser settings. Enable notifications in site settings.'
-                    : 'Get instant alerts for tasks, reminders, and departures.'}
+                    : 'Allow system notifications. Scheduled reminders need ALIGN to stay open.'}
                 </div>
               </div>
 
-              {permission === 'granted' || permission === 'in-app' ? (
+              {permission === 'granted' ? (
                 <motion.button
                   whileTap={{ scale: 0.94 }}
                   type="button"
@@ -257,7 +270,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 >
                   <Sparkles size={13} style={{ color: 'var(--lemon)' }} /> Test Alert
                 </motion.button>
-              ) : (
+              ) : permission !== 'in-app' ? (
                 <motion.button
                   whileTap={{ scale: 0.94 }}
                   type="button"
@@ -267,7 +280,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                 >
                   <Bell size={13} /> Enable
                 </motion.button>
-              )}
+              ) : null}
             </div>
 
             {/* Alert Feed */}

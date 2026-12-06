@@ -143,6 +143,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const isSecure = typeof window === 'undefined' ? true : window.isSecureContext;
 
   const handleInstallClick = async () => {
+    if (installEnv.platform === 'ios') {
+      setShowInstallGuide(true);
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({
+            title: 'ALIGN — Daily & Travel Planner',
+            url: window.location.origin,
+          });
+        } catch {
+          // Share menu dismissed — the short hint stays visible
+        }
+      }
+      return;
+    }
+
     // 1. Native one-tap install: Chrome, Edge, Samsung Internet, Opera, Brave (Android, Windows, Mac, Linux, ChromeOS)
     if (canInstallPwa) {
       try {
@@ -152,24 +167,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         setInstallError(true);
       }
     }
-    // 2. iPhone / iPad (any browser): open the native share menu right away — one tap on "Add to Home Screen" finishes it
-    if (
-      installEnv.platform === 'ios' &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function'
-    ) {
-      setShowInstallGuide(true);
-      try {
-        await navigator.share({
-          title: 'ALIGN — Daily & Travel Planner',
-          url: window.location.origin,
-        });
-      } catch {
-        // Share menu dismissed — the short hint stays visible
-      }
-      return;
-    }
-    // 3. Every other browser: show the one-line instruction for this exact browser
+    // Every other browser shows the one-line install instruction.
     setShowInstallGuide(true);
   };
 
@@ -875,7 +873,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                   {canInstallPwa
                     ? 'Install App'
                     : installEnv.platform === 'ios'
-                    ? 'Add to Home Screen'
+                    ? 'Share to Home Screen'
                     : installEnv.platform === 'mac-safari'
                     ? 'Add to Dock'
                     : 'Install App'}

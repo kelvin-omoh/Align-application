@@ -22,3 +22,10 @@ will trigger new deployments; an installed PWA updates from the same site URL wh
 
 If Firebase Authentication is enabled, add the deployed domain to Firebase Authentication's
 authorized domains.
+
+## Device notifications
+
+On iPhone, system notifications require ALIGN to be installed on the Home Screen, iOS 16.4 or later,
+and notification permission. ALIGN uses the service worker to display test alerts and reminders
+while the app is running. Scheduled reminders while the app is closed require a Web Push backend;
+that server-side delivery is not configured in this repository.
