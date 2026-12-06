@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import { sendNotification, setVapidDetails } from 'web-push';
 import type { PushSubscriptionData } from './reminders.js';
 
 let configured = false;
@@ -15,9 +15,9 @@ export function sendWebPush(
   }
 
   if (!configured) {
-    webpush.setVapidDetails(subject, publicKey, privateKey);
+    setVapidDetails(subject, publicKey, privateKey);
     configured = true;
   }
 
-  return webpush.sendNotification(subscription, JSON.stringify(payload));
+  return sendNotification(subscription, JSON.stringify(payload));
 }
