@@ -10,6 +10,46 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ALIGN" />
+    <script>
+      (() => {
+        const reloadKey = 'align_stale_asset_reload_at';
+        const reloadForStaleAsset = () => {
+          let previousReload;
+          try {
+            previousReload = Number(sessionStorage.getItem(reloadKey)) || 0;
+          } catch {
+            return;
+          }
+          if (Date.now() - previousReload < 15000) return;
+          try {
+            sessionStorage.setItem(reloadKey, String(Date.now()));
+          } catch {
+            return;
+          }
+          window.location.reload();
+        };
+
+        window.addEventListener('vite:preloadError', (event) => {
+          event.preventDefault();
+          reloadForStaleAsset();
+        });
+        window.addEventListener(
+          'error',
+          (event) => {
+            const element = event.target;
+            if (!(element instanceof HTMLScriptElement) && !(element instanceof HTMLLinkElement)) {
+              return;
+            }
+            const assetUrl =
+              element instanceof HTMLScriptElement ? element.src : element.href;
+            if (assetUrl.startsWith(`${window.location.origin}/assets/`)) {
+              reloadForStaleAsset();
+            }
+          },
+          true
+        );
+      })();
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon-192.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />

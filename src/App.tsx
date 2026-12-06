@@ -46,6 +46,7 @@ import {
   ThemeSettings,
 } from './lib/theme';
 import { showDeviceNotification } from './lib/deviceNotifications';
+import { registerWebPush, unregisterWebPush } from './lib/webPush';
 
 import type {
   ExecutiveAlert,
@@ -855,11 +856,21 @@ export function App() {
   };
 
   const triggerTestNotification = async () => {
+    if (user) await registerWebPush(user);
+    await showDeviceNotification('ALIGN Alert', 'Device notifications are working.');
+    showToast(
+      user
+        ? 'Test alert sent. Background reminders are enabled on this device.'
+        : 'Test alert sent. Sign in to enable background reminders.'
+    );
+  };
+
+  const handleSignOut = async () => {
     try {
-      await showDeviceNotification('ALIGN Alert', 'Device notifications are working.');
-      showToast('Test notification sent');
-    } catch {
-      showToast('Could not show the test notification. Check device notification settings.');
+      if (user) await unregisterWebPush(user);
+      await signOutUser();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Unable to sign out right now.');
     }
   };
 
@@ -1188,7 +1199,7 @@ export function App() {
               lastSyncedAt={lastSyncedAt}
               onOpenAuth={() => setSyncModalOpen(true)}
               onSyncNow={syncNow}
-              onSignOut={signOutUser}
+              onSignOut={handleSignOut}
               onUpdateFirebaseName={updateUserDisplayName}
               movements={movements}
               weekItems={weekItems}
@@ -1299,6 +1310,7 @@ export function App() {
             prefs={notifPrefs}
             isIosDevice={installEnv.platform === 'ios'}
             isInstalledPwa={isInstalled}
+            isSignedIn={Boolean(user)}
             onUpdatePrefs={updateNotifPrefs}
             onMarkRead={(id) =>
               setReadAlertIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
@@ -1344,7 +1356,7 @@ export function App() {
             onUpdateDisplayName={updateUserDisplayName}
             onResendVerification={resendVerificationEmail}
             onResetPassword={resetPassword}
-            onSignOut={signOutUser}
+            onSignOut={handleSignOut}
           />
         )}
       </Suspense>

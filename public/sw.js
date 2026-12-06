@@ -1,4 +1,4 @@
-const CACHE_NAME = 'align-pwa-v2';
+const CACHE_NAME = 'align-pwa-v4';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -36,7 +36,28 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       const appClient = clients.find((client) => 'focus' in client);
-      return appClient ? appClient.focus() : self.clients.openWindow('/');
+      const requestedUrl = event.notification.data?.url || '/';
+      const url = new URL(requestedUrl, self.location.origin);
+      const destination = url.origin === self.location.origin ? url.href : self.location.origin;
+      return appClient ? appClient.focus() : self.clients.openWindow(destination);
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data?.text() || '' };
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'ALIGN Reminder', {
+      body: payload.body || 'You have a reminder.',
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: payload.url || '/' },
     })
   );
 });
@@ -61,9 +82,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return response;
+          if (!response.ok) return response;
+          return caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, response.clone()))
+            .then(() => response);
         })
         .catch(() => caches.match('/index.html'))
     );

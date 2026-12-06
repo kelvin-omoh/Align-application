@@ -35,6 +35,7 @@ interface NotificationDrawerProps {
   prefs: NotificationPrefs;
   isIosDevice: boolean;
   isInstalledPwa: boolean;
+  isSignedIn: boolean;
   onUpdatePrefs: (patch: Partial<NotificationPrefs>) => void;
   onMarkRead: (id: string) => void;
   onMarkAllRead: () => void;
@@ -49,6 +50,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   prefs,
   isIosDevice,
   isInstalledPwa,
+  isSignedIn,
   onUpdatePrefs,
   onMarkRead,
   onMarkAllRead,
@@ -67,6 +69,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const unreadCount = alerts.filter((a) => !a.read).length;
+
+  const sendTestAlert = async () => {
+    try {
+      await onTriggerTestAlert();
+      setStatusMessage(
+        isSignedIn
+          ? 'Background reminders are enabled for this signed-in account on this device.'
+          : 'Test alert sent. Sign in to receive reminders while ALIGN is closed.'
+      );
+    } catch (error) {
+      setStatusMessage(
+        error instanceof Error ? error.message : 'Could not enable device notifications.'
+      );
+    }
+  };
 
   const requestPushPermission = async () => {
     setStatusMessage(null);
@@ -99,10 +116,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       const res = await Notification.requestPermission();
       setPermission(res);
       if (res === 'granted') {
-        setStatusMessage(
-          'Device permission is enabled. Scheduled reminders require ALIGN to be open.'
-        );
-        await onTriggerTestAlert();
+        await sendTestAlert();
       } else if (res === 'denied') {
         setStatusMessage(
           'Notifications are blocked. Allow them in iPhone Settings → Notifications → ALIGN.'
@@ -110,10 +124,11 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       } else {
         setStatusMessage('Permission prompt was dismissed. Tap Enable anytime to try again.');
       }
-    } catch {
-      setPermission('in-app');
+    } catch (error) {
       setStatusMessage(
-        'Could not request device notifications. In-app alerts remain available while ALIGN is open.'
+        error instanceof Error
+          ? error.message
+          : 'Could not request device notifications. In-app alerts remain available while ALIGN is open.'
       );
     }
   };
@@ -251,12 +266,16 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   {statusMessage
                     ? statusMessage
                     : permission === 'granted'
-                    ? 'Permission granted. Scheduled reminders need ALIGN to stay open.'
+                    ? isSignedIn
+                      ? 'Permission granted. Enable a test alert to register this device for background reminders.'
+                      : 'Permission granted. Sign in to enable reminders while ALIGN is closed.'
                     : permission === 'in-app'
                     ? 'In-app alerts only. Scheduled reminders need ALIGN to stay open.'
                     : permission === 'denied'
                     ? 'Blocked in browser settings. Enable notifications in site settings.'
-                    : 'Allow system notifications. Scheduled reminders need ALIGN to stay open.'}
+                    : isSignedIn
+                      ? 'Allow notifications to receive reminders while ALIGN is closed.'
+                      : 'Sign in and allow notifications to receive reminders while ALIGN is closed.'}
                 </div>
               </div>
 
@@ -266,7 +285,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
                   type="button"
                   className="btn-ghost"
                   style={{ padding: '7px 12px', fontSize: '0.75rem' }}
-                  onClick={onTriggerTestAlert}
+                  onClick={sendTestAlert}
                 >
                   <Sparkles size={13} style={{ color: 'var(--lemon)' }} /> Test Alert
                 </motion.button>
