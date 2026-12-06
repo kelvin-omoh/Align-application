@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { DocumentReference } from 'firebase-admin/firestore';
-import { getAdminServices, FieldValue } from '../_lib/admin';
+import { getAdminServices, FieldValue } from '../_lib/admin.js';
 import {
   isReminderDue,
   matchesCronSecret,
   stableId,
   type PushSubscriptionData,
   type ReminderData,
-} from '../_lib/reminders';
-import { sendWebPush } from '../_lib/webPush';
+} from '../_lib/reminders.js';
+import { sendWebPush } from '../_lib/webPush.js';
 
 interface StoredSubscription {
   subscription?: PushSubscriptionData;

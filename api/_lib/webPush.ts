@@ -1,5 +1,5 @@
 import webpush from 'web-push';
-import type { PushSubscriptionData } from './reminders';
+import type { PushSubscriptionData } from './reminders.js';
 
 let configured = false;
 

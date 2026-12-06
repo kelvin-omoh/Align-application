@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { ApiError, getAdminServices, requireUserId } from '../_lib/admin';
+import { ApiError, getAdminServices, requireUserId } from '../_lib/admin.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
