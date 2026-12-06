@@ -4,11 +4,13 @@ import {
   AirplaneTilt,
   Buildings,
   Check,
+  Clock,
   Compass,
   Copy,
   ForkKnife,
   MapPinArea,
   Plus,
+  PencilSimpleLine,
   SuitcaseRolling,
   Ticket,
   Train,
@@ -17,6 +19,8 @@ import {
 } from '@phosphor-icons/react';
 import { ItineraryStop, PackingItem, Trip } from '../types';
 import { fadeUpItem, staggerContainer } from '../lib/motion';
+import { DurationInput } from './DurationInput';
+import { formatDuration, normalizeDuration } from '../lib/duration';
 
 interface TravelViewProps {
   trips: Trip[];
@@ -33,6 +37,7 @@ interface TravelViewProps {
   onDeletePackItem: (tripId: string, packId: string) => void;
   onToggleStop: (tripId: string, stopId: string) => void;
   onAddStop: (tripId: string, stop: Omit<ItineraryStop, 'id' | 'done'>) => void;
+  onUpdateStop: (tripId: string, stopId: string, patch: Partial<ItineraryStop>) => void;
   onDeleteStop: (tripId: string, stopId: string) => void;
 }
 
@@ -76,6 +81,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
   onDeletePackItem,
   onToggleStop,
   onAddStop,
+  onUpdateStop,
   onDeleteStop,
 }) => {
   const [selectedId, setSelectedId] = useState<string>(trips[0]?.id || '');
@@ -106,8 +112,10 @@ export const TravelView: React.FC<TravelViewProps> = ({
   const [stopTitle, setStopTitle] = useState('');
   const [stopLocation, setStopLocation] = useState('');
   const [stopTime, setStopTime] = useState('10:00');
+  const [stopDurationMinutes, setStopDurationMinutes] = useState(60);
   const [stopDay, setStopDay] = useState(1);
   const [stopType, setStopType] = useState<ItineraryStop['type']>('activity');
+  const [editingStopId, setEditingStopId] = useState<string | null>(null);
 
   // New Trip modal form state
   const [destination, setDestination] = useState('');
@@ -163,18 +171,54 @@ export const TravelView: React.FC<TravelViewProps> = ({
     setShowPackModal(false);
   };
 
+  const clearStopForm = () => {
+    setEditingStopId(null);
+    setStopTitle('');
+    setStopLocation('');
+    setStopTime('10:00');
+    setStopDurationMinutes(60);
+    setStopDay(1);
+    setStopType('activity');
+  };
+
+  const openAddStop = () => {
+    clearStopForm();
+    setShowStopModal(true);
+  };
+
+  const openEditStop = (stop: ItineraryStop) => {
+    setEditingStopId(stop.id);
+    setStopTitle(stop.title);
+    setStopLocation(stop.location);
+    setStopTime(stop.time);
+    setStopDurationMinutes(stop.durationMin ?? 60);
+    setStopDay(stop.dayNumber);
+    setStopType(stop.type);
+    setShowStopModal(true);
+  };
+
+  const closeStopModal = () => {
+    setShowStopModal(false);
+    clearStopForm();
+  };
+
   const handleAddStop = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTrip || !stopTitle.trim()) return;
-    onAddStop(selectedTrip.id, {
+    const stop = {
       dayNumber: stopDay,
       time: stopTime,
+      durationMin: normalizeDuration(stopDurationMinutes, 60),
       title: stopTitle.trim(),
       location: stopLocation.trim() || selectedTrip.destination,
       type: stopType,
-    });
-    setStopTitle('');
-    setStopLocation('');
+    };
+    if (editingStopId) {
+      onUpdateStop(selectedTrip.id, editingStopId, stop);
+    } else {
+      onAddStop(selectedTrip.id, stop);
+    }
+    clearStopForm();
     setShowStopModal(false);
   };
 
@@ -541,7 +585,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
                     type="button"
                     className="btn-lemon"
                     style={{ padding: '8px 15px', fontSize: '0.82rem' }}
-                    onClick={() => setShowStopModal(true)}
+                    onClick={openAddStop}
                   >
                     <Plus size={15} weight="bold" /> Add Stop
                   </button>
@@ -599,6 +643,14 @@ export const TravelView: React.FC<TravelViewProps> = ({
                                   DAY {stop.dayNumber}
                                 </span>
                                 <span className="time-badge">{stop.time}</span>
+                                {typeof stop.durationMin === 'number' && (
+                                  <span
+                                    className="cat-tag"
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                                  >
+                                    <Clock size={12} /> {formatDuration(stop.durationMin)}
+                                  </span>
+                                )}
                                 <span
                                   className="cat-tag"
                                   style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
@@ -631,13 +683,26 @@ export const TravelView: React.FC<TravelViewProps> = ({
                               </div>
                             </div>
 
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              onClick={() => onDeleteStop(selectedTrip.id, stop.id)}
-                            >
-                              <Trash size={14} weight="duotone" />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <button
+                                type="button"
+                                className="btn-icon"
+                                title="Edit stop"
+                                aria-label={`Edit ${stop.title}`}
+                                onClick={() => openEditStop(stop)}
+                              >
+                                <PencilSimpleLine size={14} weight="duotone" />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-icon"
+                                title="Delete stop"
+                                aria-label={`Delete ${stop.title}`}
+                                onClick={() => onDeleteStop(selectedTrip.id, stop.id)}
+                              >
+                                <Trash size={14} weight="duotone" />
+                              </button>
+                            </div>
                           </motion.div>
                         ))
                     )}
@@ -990,13 +1055,13 @@ export const TravelView: React.FC<TravelViewProps> = ({
                       marginTop: 2,
                     }}
                   >
-                    Add a Stop
+                    {editingStopId ? 'Edit Stop' : 'Add a Stop'}
                   </h3>
                 </div>
                 <button
                   type="button"
                   className="btn-icon"
-                  onClick={() => setShowStopModal(false)}
+                  onClick={closeStopModal}
                 >
                   <X size={16} />
                 </button>
@@ -1040,6 +1105,12 @@ export const TravelView: React.FC<TravelViewProps> = ({
                   </div>
                 </div>
 
+                <DurationInput
+                  key={editingStopId || 'new-stop'}
+                  value={stopDurationMinutes}
+                  onChange={setStopDurationMinutes}
+                />
+
                 <div className="form-grid-2">
                   <div>
                     <label className="field-label">Location</label>
@@ -1070,12 +1141,17 @@ export const TravelView: React.FC<TravelViewProps> = ({
                   <button
                     type="button"
                     className="btn-ghost"
-                    onClick={() => setShowStopModal(false)}
+                    onClick={closeStopModal}
                   >
                     Cancel
                   </button>
                   <button type="submit" className="btn-lemon">
-                    <Plus size={15} weight="bold" /> Save Stop
+                    {editingStopId ? (
+                      <Check size={15} weight="bold" />
+                    ) : (
+                      <Plus size={15} weight="bold" />
+                    )}{' '}
+                    {editingStopId ? 'Update Stop' : 'Save Stop'}
                   </button>
                 </div>
               </form>

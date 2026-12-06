@@ -48,53 +48,56 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
   });
 
   /* ------------------------------------------------------------------------ */
-  /* 2. CUSTOM DURATION INPUTS (NO "117m" SNAP-TO-1 BUG)                      */
+  /* 2. CUSTOM DURATION INPUTS (HOURS + MINUTES)                              */
   /* ------------------------------------------------------------------------ */
   describe('2. Custom Numeric Duration Inputs (Today, Edit, Weekdays)', () => {
     it('allows clearing and typing custom durations cleanly in Add Task, Inline Edit, and Weekdays', async () => {
       const { user } = renderApp();
 
-      // A) Add Task modal: clear default 30 -> type 17 -> must be 17m (NOT 117m)
+      // A) Add Task modal: enter 17 minutes with separate hour/minute fields
       await user.click(screen.getByRole('button', { name: /add task/i }));
       await user.type(await screen.findByPlaceholderText(/what do you want to plan/i), 'Custom Block');
-      const modalDur = screen.getByLabelText(/duration in minutes/i);
-      await user.clear(modalDur);
-      await user.type(modalDur, '17');
+      const modalHours = screen.getByLabelText('Duration hours');
+      const modalMinutes = screen.getByLabelText('Duration minutes');
+      await user.clear(modalHours);
+      await user.type(modalHours, '0');
+      await user.clear(modalMinutes);
+      await user.type(modalMinutes, '17');
       await user.click(screen.getByRole('button', { name: /add to today/i }));
 
       expect(screen.getAllByText(/17m/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.queryByText(/117m/i)).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByPlaceholderText(/what do you want to plan/i)).not.toBeInTheDocument()
+      );
 
-      // B) Inline Edit Task: clear 17 -> type 45 -> must be 45m (NOT 145m)
+      // B) Inline Edit Task: change its duration to 45 minutes
       await user.click(screen.getByRole('button', { name: /edit custom block/i }));
-      const editDur = screen.getByPlaceholderText(/^minutes$/i);
+      const editDur = screen.getAllByLabelText('Duration minutes').slice(-1)[0];
       await user.clear(editDur);
       await user.type(editDur, '45');
       await user.click(screen.getByRole('button', { name: /save task/i }));
 
       expect(screen.getAllByText(/45m/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.queryByText(/145m/i)).not.toBeInTheDocument();
 
-      // C) Extreme value clamping: typing 9999 clamps cleanly to 1440m
+      // C) Extreme hour values clamp to the 24-hour maximum
       await user.click(screen.getByRole('button', { name: /edit custom block/i }));
-      const clampDur = screen.getByPlaceholderText(/^minutes$/i);
+      const clampDur = screen.getAllByLabelText('Duration hours').slice(-1)[0];
       await user.clear(clampDur);
       await user.type(clampDur, '9999');
       await user.click(screen.getByRole('button', { name: /save task/i }));
-      expect(screen.getAllByText(/1440m/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText(/24h/i).length).toBeGreaterThanOrEqual(1);
 
-      // D) Weekdays quick-add: clear 60 -> type 75 -> must be 75m (NOT 175m)
+      // D) Weekdays quick-add: enter 1 hour 15 minutes
       const nav = screen.getByRole('navigation', { name: /main navigation/i });
       await user.click(within(nav).getByRole('button', { name: /weekdays/i }));
       const weekTitle = await screen.findByPlaceholderText(/add a task for this day/i);
       await user.type(weekTitle, 'Deep Architecture');
-      const weekDur = screen.getByPlaceholderText(/^mins$/i);
+      const weekDur = screen.getAllByLabelText('Duration minutes').slice(-1)[0];
       await user.clear(weekDur);
-      await user.type(weekDur, '75');
+      await user.type(weekDur, '15');
       await user.click(screen.getByRole('button', { name: /^add$/i }));
 
-      expect(screen.getAllByText(/75m/i).length).toBeGreaterThanOrEqual(1);
-      expect(screen.queryByText(/175m/i)).not.toBeInTheDocument();
+      expect(screen.getAllByText(/1h 15m/i).length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -108,10 +111,13 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       // Add Task A (17m)
       await user.click(screen.getByRole('button', { name: /add task/i }));
       await user.type(await screen.findByPlaceholderText(/what do you want to plan/i), 'Sprint Alpha');
-      const durA = screen.getByLabelText(/duration in minutes/i);
+      const durA = screen.getAllByLabelText('Duration minutes').slice(-1)[0];
       await user.clear(durA);
       await user.type(durA, '17');
       await user.click(screen.getByRole('button', { name: /add to today/i }));
+      await waitFor(() =>
+        expect(screen.queryByPlaceholderText(/what do you want to plan/i)).not.toBeInTheDocument()
+      );
 
       // Start Timer for Sprint Alpha -> shows 17:00 & running
       const timerBtn = screen.getByRole('button', { name: /^timer$/i });
@@ -130,7 +136,7 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       const editTitle = screen.getByPlaceholderText(/task title/i);
       await user.clear(editTitle);
       await user.type(editTitle, 'Sprint Omega');
-      const editDur = screen.getByPlaceholderText(/^minutes$/i);
+      const editDur = screen.getAllByLabelText('Duration minutes').slice(-1)[0];
       await user.clear(editDur);
       await user.type(editDur, '45');
       await user.click(screen.getByRole('button', { name: /save task/i }));

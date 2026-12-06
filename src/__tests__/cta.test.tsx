@@ -109,6 +109,37 @@ describe('VOLT.DAY — All CTAs & End-to-End Interactions', () => {
     expect(screen.getAllByText('Q2 Strategy Call').length).toBeGreaterThanOrEqual(1);
   });
 
+  it('Travel stops accept and edit durations in hours and minutes', async () => {
+    const { user } = renderApp();
+    const nav = screen.getByRole('navigation', { name: /main navigation/i });
+    await user.click(within(nav).getByRole('button', { name: /travel/i }));
+
+    await user.click(await screen.findByRole('button', { name: /add trip/i }));
+    await user.type(await screen.findByPlaceholderText(/e.g. barcelona/i), 'Reykjavik');
+    await user.click(screen.getByRole('button', { name: /save trip/i }));
+
+    await user.click(await screen.findByRole('button', { name: /add stop/i }));
+    await user.type(
+      await screen.findByPlaceholderText(/hotel check-in, dinner, meeting/i),
+      'Airport Transfer'
+    );
+    const hours = screen.getByLabelText('Duration hours');
+    const minutes = screen.getByLabelText('Duration minutes');
+    await user.clear(hours);
+    await user.type(hours, '2');
+    await user.clear(minutes);
+    await user.type(minutes, '30');
+    await user.click(screen.getByRole('button', { name: /save stop/i }));
+    expect(await screen.findByText('2h 30m')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /edit airport transfer/i }));
+    const editHours = screen.getByLabelText('Duration hours');
+    await user.clear(editHours);
+    await user.type(editHours, '3');
+    await user.click(screen.getByRole('button', { name: /update stop/i }));
+    expect(await screen.findByText('3h 30m')).toBeInTheDocument();
+  });
+
   it('Travels CTAs: create trip, add itinerary stop, toggle packing item', async () => {
     const { user } = renderApp();
 

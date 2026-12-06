@@ -27,6 +27,8 @@ import {
 import { DailyMovement, EnergyMood, MovementCategory, Reminder, TransitMode } from '../types';
 import { fadeUpItem, staggerContainer } from '../lib/motion';
 import { RemindersCard } from './RemindersCard';
+import { DurationInput } from './DurationInput';
+import { formatDuration, normalizeDuration } from '../lib/duration';
 
 interface TodayViewProps {
   userName?: string | null;
@@ -109,7 +111,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [editTime, setEditTime] = useState('14:00');
   const [editLocation, setEditLocation] = useState('');
   const [editCategory, setEditCategory] = useState<MovementCategory>('work');
-  const [editDurationInput, setEditDurationInput] = useState('30');
+  const [editDurationInput, setEditDurationInput] = useState(30);
   const [wordIndex, setWordIndex] = useState(0);
 
   const startEditTask = (item: DailyMovement) => {
@@ -118,13 +120,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
     setEditTime(item.time);
     setEditLocation(item.location || '');
     setEditCategory(item.category);
-    setEditDurationInput(String(item.durationMin));
+    setEditDurationInput(item.durationMin);
   };
 
   const saveEditTask = (e: React.FormEvent, id: string) => {
     e.preventDefault();
     if (!editTitle.trim()) return;
-    const parsedDuration = Math.min(1440, Math.max(1, parseInt(editDurationInput, 10) || 30));
+    const parsedDuration = normalizeDuration(editDurationInput, 30);
     onUpdate(id, {
       title: editTitle.trim(),
       time: editTime,
@@ -397,7 +399,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 }}
               >
                 <TransitIcon mode={nextMove.transitMode} size={13} />
-                {nextMove.transitMode || 'remote'} • {nextMove.durationMin}m
+                {nextMove.transitMode || 'remote'} • {formatDuration(nextMove.durationMin)}
               </span>
             </div>
 
@@ -587,27 +589,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
                           <option value="errand">Personal</option>
                           <option value="social">Meetings</option>
                         </select>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={1440}
-                          className="field-input"
-                          style={{ padding: '7px 10px', fontSize: '0.82rem' }}
-                          placeholder="Minutes"
-                          aria-label="Duration in minutes"
-                          value={editDurationInput}
-                          onChange={(e) => setEditDurationInput(e.target.value)}
-                          onBlur={() => {
-                            if (editDurationInput.trim() === '') return;
-                            const n = Math.min(
-                              1440,
-                              Math.max(1, parseInt(editDurationInput, 10) || 1)
-                            );
-                            setEditDurationInput(String(n));
-                          }}
-                        />
                       </div>
+                      <DurationInput
+                        key={item.id}
+                        value={editDurationInput}
+                        onChange={setEditDurationInput}
+                      />
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
                         <button
                           type="button"
@@ -682,7 +669,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             {item.time}
                           </span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                            <ClockCountdown size={12} weight="duotone" /> {item.durationMin}m
+                            <ClockCountdown size={12} weight="duotone" />{' '}
+                            {formatDuration(item.durationMin)}
                           </span>
                           {item.location && (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>

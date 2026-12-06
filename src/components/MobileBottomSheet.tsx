@@ -10,6 +10,8 @@ import {
   TransitMode,
   WeekdayItem,
 } from '../types';
+import { normalizeDuration } from '../lib/duration';
+import { DurationInput } from './DurationInput';
 
 interface MobileBottomSheetProps {
   open: boolean;
@@ -40,7 +42,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   const [location, setLocation] = useState('');
   const [category, setCategory] = useState<MovementCategory>('transit');
   const [transitMode, setTransitMode] = useState<TransitMode>('walk');
-  const [durationInput, setDurationInput] = useState('30');
+  const [durationMinutes, setDurationMinutes] = useState(30);
   const [day, setDay] = useState<DayKey>('Mon');
   const [repeat, setRepeat] = useState<Reminder['repeat']>('none');
 
@@ -48,7 +50,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     e.preventDefault();
     if (!title.trim()) return;
 
-    const parsedDuration = Math.min(1440, Math.max(1, parseInt(durationInput, 10) || 30));
+    const parsedDuration = normalizeDuration(durationMinutes, 30);
 
     if (kind === 'movement') {
       onAddMovement({
@@ -254,25 +256,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                       <option value="social">Meetings</option>
                     </select>
                   </div>
-                  <div>
-                    <label className="field-label">Duration (mins)</label>
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={1440}
-                      className="field-input"
-                      placeholder="e.g. 25"
-                      aria-label="Duration in minutes"
-                      value={durationInput}
-                      onChange={(e) => setDurationInput(e.target.value)}
-                      onBlur={() => {
-                        if (durationInput.trim() === '') return;
-                        const n = Math.min(1440, Math.max(1, parseInt(durationInput, 10) || 1));
-                        setDurationInput(String(n));
-                      }}
-                    />
-                  </div>
+                  <DurationInput value={durationMinutes} onChange={setDurationMinutes} />
                 </div>
               )}
 

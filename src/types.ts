@@ -41,6 +41,7 @@ export interface ItineraryStop {
   id: string;
   dayNumber: number;
   time: string;
+  durationMin?: number;
   title: string;
   location: string;
   type: 'flight' | 'stay' | 'activity' | 'dining' | 'transit';

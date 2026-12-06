@@ -47,6 +47,7 @@ import {
 } from './lib/theme';
 import { showDeviceNotification } from './lib/deviceNotifications';
 import { registerWebPush, unregisterWebPush } from './lib/webPush';
+import { formatDuration } from './lib/duration';
 
 import type {
   ExecutiveAlert,
@@ -761,6 +762,21 @@ export function App() {
     );
   };
 
+  const updateStop = (tripId: string, stopId: string, patch: Partial<ItineraryStop>) => {
+    setTrips((prev) =>
+      prev.map((t) =>
+        t.id === tripId
+          ? {
+              ...t,
+              itinerary: t.itinerary.map((stop) =>
+                stop.id === stopId ? { ...stop, ...patch } : stop
+              ),
+            }
+          : t
+      )
+    );
+  };
+
   const deleteStop = (tripId: string, stopId: string) => {
     setTrips((prev) =>
       prev.map((t) =>
@@ -802,7 +818,7 @@ export function App() {
       list.push({
         id: `alert-move-${nextMove.id}`,
         title: `Up Next: ${nextMove.title}`,
-        body: `${nextMove.location || 'Executive Schedule'} • ${nextMove.durationMin}m block scheduled.`,
+        body: `${nextMove.location || 'Executive Schedule'} • ${formatDuration(nextMove.durationMin)} block scheduled.`,
         timeLabel: nextMove.time,
         kind: 'briefing',
         read: readAlertIds.includes(`alert-move-${nextMove.id}`),
@@ -1180,6 +1196,7 @@ export function App() {
               onDeletePackItem={deletePackItem}
               onToggleStop={toggleStop}
               onAddStop={addStop}
+              onUpdateStop={updateStop}
               onDeleteStop={deleteStop}
             />
           )}

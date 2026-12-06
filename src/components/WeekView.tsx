@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { DAYS_ORDER, DAY_FULL_NAMES } from '../data/seedData';
 import { DayKey, MovementCategory, WeekdayItem } from '../types';
+import { normalizeDuration, formatDuration } from '../lib/duration';
+import { DurationInput } from './DurationInput';
 
 interface WeekViewProps {
   items: WeekdayItem[];
@@ -48,13 +50,13 @@ export const WeekView: React.FC<WeekViewProps> = ({
   const [selectedDay, setSelectedDay] = useState<DayKey>(todayKey);
   const [time, setTime] = useState('10:00');
   const [category, setCategory] = useState<MovementCategory>('work');
-  const [durationInput, setDurationInput] = useState('60');
+  const [durationMinutes, setDurationMinutes] = useState(60);
   const [flexible, setFlexible] = useState(true);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    const parsedDuration = Math.min(1440, Math.max(1, parseInt(durationInput, 10) || 60));
+    const parsedDuration = normalizeDuration(durationMinutes, 60);
     onAdd({
       day: selectedDay,
       title: title.trim(),
@@ -199,22 +201,10 @@ export const WeekView: React.FC<WeekViewProps> = ({
             <option value="errand">Personal</option>
             <option value="social">Meetings</option>
           </select>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={1440}
-            className="compact-select"
-            style={{ width: 84 }}
-            placeholder="Mins"
-            value={durationInput}
-            onChange={(e) => setDurationInput(e.target.value)}
-            onBlur={() => {
-              if (durationInput.trim() === '') return;
-              const n = Math.min(1440, Math.max(1, parseInt(durationInput, 10) || 1));
-              setDurationInput(String(n));
-            }}
-            aria-label="Duration in minutes"
+          <DurationInput
+            compact
+            value={durationMinutes}
+            onChange={setDurationMinutes}
           />
           <label
             style={{
@@ -612,7 +602,7 @@ export const WeekView: React.FC<WeekViewProps> = ({
                             gap: 3,
                           }}
                         >
-                          <Clock size={10} /> {task.durationMin}m
+                          <Clock size={10} /> {formatDuration(task.durationMin)}
                           {task.flexible ? ' • Flex' : ''}
                         </span>
 
