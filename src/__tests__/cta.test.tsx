@@ -159,6 +159,9 @@ describe('VOLT.DAY — All CTAs & End-to-End Interactions', () => {
     // Boarding pass & cockpit render
     expect(screen.getAllByText('Geneva').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('GVA').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Geneva')[0].closest('.boarding-pass')).toHaveClass(
+      'boarding-pass--upcoming'
+    );
 
     // Add itinerary stop via guided Add Stop modal CTA
     await user.click(screen.getByRole('button', { name: /add stop/i }));

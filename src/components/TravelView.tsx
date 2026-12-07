@@ -289,6 +289,50 @@ export const TravelView: React.FC<TravelViewProps> = ({
         <span className="hero-hud-corner tl" aria-hidden="true" />
         <span className="hero-hud-corner tr" aria-hidden="true" />
 
+        {/* Animated Flight Path Sky Track */}
+        <div className="travel-hero-flight-track" aria-hidden="true">
+          <svg
+            className="travel-flight-svg"
+            viewBox="0 0 600 64"
+            preserveAspectRatio="none"
+            fill="none"
+          >
+            <defs>
+              <linearGradient id="travelArcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="var(--accent-text)" stopOpacity="0.15" />
+                <stop offset="50%" stopColor="var(--accent-text)" stopOpacity="0.75" />
+                <stop offset="100%" stopColor="var(--accent-text)" stopOpacity="0.15" />
+              </linearGradient>
+            </defs>
+            {/* Glowing base arc */}
+            <path
+              d="M 24 52 Q 300 4 576 52"
+              stroke="url(#travelArcGrad)"
+              strokeWidth="1.5"
+              opacity="0.35"
+            />
+            {/* Animated flowing dashed flight route */}
+            <path
+              className="travel-flight-dash"
+              d="M 24 52 Q 300 4 576 52"
+              stroke="var(--accent-text)"
+              strokeWidth="2"
+              strokeDasharray="6 8"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
+            {/* Departure & arrival radar beacons */}
+            <circle className="travel-beacon" cx="24" cy="52" r="4" fill="var(--accent-text)" />
+            <circle className="travel-beacon travel-beacon--end" cx="576" cy="52" r="4" fill="var(--accent-text)" />
+          </svg>
+
+          {/* Gliding Airplane Motion Graphic */}
+          <div className="travel-hero-plane-flyer">
+            <span className="travel-plane-contrail" />
+            <AirplaneTilt size={22} weight="duotone" />
+          </div>
+        </div>
+
         <div
           style={{
             position: 'relative',
@@ -302,7 +346,8 @@ export const TravelView: React.FC<TravelViewProps> = ({
         >
           <div>
             <span className="section-kicker">
-              <AirplaneTilt size={14} weight="duotone" /> Trips &amp; Travel
+              <AirplaneTilt className="travel-hero-plane" size={14} weight="duotone" /> Trips
+              &amp; Travel
             </span>
             <h1 className="hero-heading" style={{ marginTop: 6 }}>
               Your <span style={{ color: 'var(--accent-text)' }}>trips</span>, all in one place.
@@ -336,6 +381,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
             const totalPack = trip.packing.length;
             const packPct = totalPack ? Math.round((packed / totalPack) * 100) : 0;
             const daysUntil = getDaysUntil(trip.startDate);
+            const isUpcoming = trip.status === 'upcoming' && daysUntil >= 0;
 
             return (
               <motion.div
@@ -344,7 +390,9 @@ export const TravelView: React.FC<TravelViewProps> = ({
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setSelectedId(trip.id)}
-                className={`boarding-pass ${isSelected ? 'selected' : ''}`}
+                className={`boarding-pass ${isSelected ? 'selected' : ''} ${
+                  isUpcoming ? 'boarding-pass--upcoming' : ''
+                }`}
               >
                 <div className="ticket-top">
                   <div
@@ -402,29 +450,16 @@ export const TravelView: React.FC<TravelViewProps> = ({
                     </div>
 
                     <div
-                      style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        justifyContent: 'center',
-                        color: 'var(--accent-text)',
-                      }}
+                      className={`boarding-route ${
+                        trip.status !== 'completed' ? 'boarding-route--animated' : ''
+                      }`}
+                      aria-hidden="true"
                     >
-                      <div
-                        style={{
-                          flex: 1,
-                          height: 1,
-                          borderTop: '1px dashed var(--lemon-border)',
-                        }}
-                      />
-                      <AirplaneTilt size={18} weight="duotone" />
-                      <div
-                        style={{
-                          flex: 1,
-                          height: 1,
-                          borderTop: '1px dashed var(--lemon-border)',
-                        }}
+                      <span className="boarding-route-line" />
+                      <AirplaneTilt
+                        className="boarding-route-plane"
+                        size={17}
+                        weight="duotone"
                       />
                     </div>
 
