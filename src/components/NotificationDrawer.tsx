@@ -75,7 +75,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
       await onTriggerTestAlert();
       setStatusMessage(
         isSignedIn
-          ? 'Background reminders are enabled for this signed-in account on this device.'
+          ? 'A server push test was sent to this device. Scheduled reminders can reach it while ALIGN is closed.'
           : 'Test alert sent. Sign in to receive reminders while ALIGN is closed.'
       );
     } catch (error) {

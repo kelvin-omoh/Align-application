@@ -21,6 +21,7 @@ import { ItineraryStop, PackingItem, Trip } from '../types';
 import { fadeUpItem, staggerContainer } from '../lib/motion';
 import { DurationInput } from './DurationInput';
 import { formatDuration, normalizeDuration } from '../lib/duration';
+import { getLocalDateIso } from '../lib/dates';
 
 interface TravelViewProps {
   trips: Trip[];
@@ -46,13 +47,6 @@ export function getDaysUntil(dateStr: string): number {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.ceil((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-}
-
-function getTodayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate()
-  ).padStart(2, '0')}`;
 }
 
 function StopIcon({ type }: { type: ItineraryStop['type'] }) {
@@ -118,12 +112,13 @@ export const TravelView: React.FC<TravelViewProps> = ({
   const [editingStopId, setEditingStopId] = useState<string | null>(null);
 
   // New Trip modal form state
+  const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [country, setCountry] = useState('');
   const [originCode, setOriginCode] = useState('');
   const [destCode, setDestCode] = useState('');
-  const [startDate, setStartDate] = useState(() => getTodayIso());
-  const [endDate, setEndDate] = useState(() => getTodayIso());
+  const [startDate, setStartDate] = useState(getLocalDateIso);
+  const [endDate, setEndDate] = useState(getLocalDateIso);
   const [transportLabel, setTransportLabel] = useState('');
   const [stayLabel, setStayLabel] = useState('');
 
@@ -140,8 +135,9 @@ export const TravelView: React.FC<TravelViewProps> = ({
 
   const handleCreateTrip = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!destination.trim()) return;
+    if (!origin.trim() || !destination.trim()) return;
     onAddTrip({
+      origin: origin.trim(),
       destination: destination.trim(),
       country: country.trim() || 'International',
       originCode: (originCode.trim() || 'HOM').toUpperCase().slice(0, 3),
@@ -154,6 +150,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
       confirmationCode: `ALG-${Math.floor(100 + Math.random() * 900)}X`,
       notes: '',
     });
+    setOrigin('');
     setDestination('');
     setCountry('');
     setOriginCode('');
@@ -347,7 +344,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
                     <div>
                       <div className="airport-code">{trip.originCode}</div>
                       <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginTop: 3 }}>
-                        Origin
+                        {trip.origin || 'Origin'}
                       </div>
                     </div>
 
@@ -468,7 +465,8 @@ export const TravelView: React.FC<TravelViewProps> = ({
             >
               <div>
                 <span className="section-kicker">
-                  {selectedTrip.originCode} → {selectedTrip.destCode} • {selectedTrip.country}
+                  {selectedTrip.origin || selectedTrip.originCode} → {selectedTrip.destination} •{' '}
+                  {selectedTrip.country}
                 </span>
                 <h2
                   style={{
@@ -918,7 +916,17 @@ export const TravelView: React.FC<TravelViewProps> = ({
               <form onSubmit={handleCreateTrip} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="form-grid-2">
                   <div>
-                    <label className="field-label">Destination City *</label>
+                    <label className="field-label">From City / Airport *</label>
+                    <input
+                      className="field-input"
+                      placeholder="e.g. London"
+                      value={origin}
+                      onChange={(e) => setOrigin(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">To City *</label>
                     <input
                       className="field-input"
                       placeholder="e.g. Barcelona"
@@ -927,15 +935,16 @@ export const TravelView: React.FC<TravelViewProps> = ({
                       required
                     />
                   </div>
-                  <div>
-                    <label className="field-label">Country</label>
-                    <input
-                      className="field-input"
-                      placeholder="e.g. Spain"
-                      value={country}
-                      onChange={(e) => setCountry(e.target.value)}
-                    />
-                  </div>
+                </div>
+
+                <div>
+                  <label className="field-label">Country</label>
+                  <input
+                    className="field-input"
+                    placeholder="e.g. Spain"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                  />
                 </div>
 
                 <div className="form-grid-2">
@@ -968,7 +977,11 @@ export const TravelView: React.FC<TravelViewProps> = ({
                       type="date"
                       className="field-input"
                       value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
+                      onChange={(e) => {
+                        setStartDate(e.target.value);
+                        if (endDate < e.target.value) setEndDate(e.target.value);
+                      }}
+                      required
                     />
                   </div>
                   <div>
@@ -978,6 +991,8 @@ export const TravelView: React.FC<TravelViewProps> = ({
                       className="field-input"
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
+                      min={startDate}
+                      required
                     />
                   </div>
                 </div>

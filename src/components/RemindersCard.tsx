@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Alarm,
   BellRinging,
+  CalendarDots,
   Check,
   PencilSimpleLine,
   Plus,
@@ -13,6 +14,7 @@ import {
 } from '@phosphor-icons/react';
 import { Reminder } from '../types';
 import { fadeUpItem } from '../lib/motion';
+import { formatDateLabel } from '../lib/dates';
 
 interface RemindersCardProps {
   reminders: Reminder[];
@@ -34,6 +36,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   // Inline edit state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState('');
   const [editTime, setEditTime] = useState('14:00');
   const [editRepeat, setEditRepeat] = useState<Reminder['repeat']>('none');
 
@@ -51,6 +54,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
   const startEdit = (rem: Reminder) => {
     setEditingId(rem.id);
     setEditTitle(rem.title);
+    setEditDate(rem.date);
     setEditTime(rem.time);
     setEditRepeat(rem.repeat);
   };
@@ -60,6 +64,7 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
     if (!editTitle.trim()) return;
     onUpdate(id, {
       title: editTitle.trim(),
+      date: editDate,
       time: editTime,
       repeat: editRepeat,
     });
@@ -145,6 +150,15 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                     />
                     <div className="form-grid-2">
                       <input
+                        type="date"
+                        className="field-input"
+                        aria-label="Reminder date"
+                        style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                        value={editDate}
+                        onChange={(e) => setEditDate(e.target.value)}
+                        required
+                      />
+                      <input
                         type="time"
                         className="field-input"
                         style={{ padding: '7px 10px', fontSize: '0.82rem' }}
@@ -214,6 +228,9 @@ export const RemindersCard: React.FC<RemindersCardProps> = ({
                           flexWrap: 'wrap',
                         }}
                       >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <CalendarDots size={11} /> {formatDateLabel(rem.date)}
+                        </span>
                         <span
                           style={{
                             fontFamily: 'var(--font-mono)',

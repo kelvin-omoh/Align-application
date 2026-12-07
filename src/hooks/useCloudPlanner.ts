@@ -7,6 +7,7 @@ import {
   INITIAL_TRIPS,
   INITIAL_WEEK_ITEMS,
 } from '../data/seedData';
+import { getLocalDateIso } from '../lib/dates';
 
 export type SyncStatus =
   | 'local'
@@ -85,7 +86,12 @@ function loadLocalState(): PlannerState {
       const parsed = JSON.parse(raw) as Partial<PlannerState>;
       return {
         mood: parsed.mood || 'charged',
-        movements: Array.isArray(parsed.movements) ? parsed.movements : INITIAL_MOVEMENTS,
+        movements: Array.isArray(parsed.movements)
+          ? parsed.movements.map((movement) => ({
+              ...movement,
+              date: movement.date || getLocalDateIso(),
+            }))
+          : INITIAL_MOVEMENTS,
         weekItems: Array.isArray(parsed.weekItems) ? parsed.weekItems : INITIAL_WEEK_ITEMS,
         trips: Array.isArray(parsed.trips) ? parsed.trips : INITIAL_TRIPS,
         reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
@@ -296,7 +302,12 @@ export function useCloudPlanner() {
               isRemoteUpdateRef.current = true;
               setState((prev) => ({
                 mood: data.mood || prev.mood,
-                movements: Array.isArray(data.movements) ? data.movements : prev.movements,
+                movements: Array.isArray(data.movements)
+                  ? data.movements.map((movement) => ({
+                      ...movement,
+                      date: movement.date || getLocalDateIso(),
+                    }))
+                  : prev.movements,
                 weekItems: Array.isArray(data.weekItems) ? data.weekItems : prev.weekItems,
                 trips: Array.isArray(data.trips) ? data.trips : prev.trips,
                 reminders: Array.isArray(data.reminders) ? data.reminders : prev.reminders,

@@ -7,6 +7,7 @@ import {
   Bicycle,
   CarProfile,
   Check,
+  CalendarDots,
   ClockCountdown,
   Compass,
   Fire,
@@ -29,12 +30,13 @@ import { fadeUpItem, staggerContainer } from '../lib/motion';
 import { RemindersCard } from './RemindersCard';
 import { DurationInput } from './DurationInput';
 import { formatDuration, normalizeDuration } from '../lib/duration';
+import { formatDateLabel, getLocalDateIso } from '../lib/dates';
 
 interface TodayViewProps {
   userName?: string | null;
   movements: DailyMovement[];
   reminders: Reminder[];
-  onOpenAddTask: () => void;
+  onOpenAddTask: (date: string) => void;
   onOpenAddReminder: () => void;
   onToggleReminder: (id: string) => void;
   onSnoozeReminder: (id: string, minutes?: number) => void;
@@ -47,7 +49,12 @@ interface TodayViewProps {
   onDelete: (id: string) => void;
   onTogglePriority: (id: string) => void;
   onStartTimerFor: (label: string, durationMin: number, taskId?: string) => void;
-  nextTripSummary?: { destination: string; daysUntil: number; destCode: string } | null;
+  nextTripSummary?: {
+    origin: string;
+    destination: string;
+    daysUntil: number;
+    destCode: string;
+  } | null;
   onJumpToTravel: () => void;
 }
 
@@ -108,6 +115,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [filter, setFilter] = useState<MovementCategory | 'all'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
+  const [editDate, setEditDate] = useState(getLocalDateIso());
   const [editTime, setEditTime] = useState('14:00');
   const [editLocation, setEditLocation] = useState('');
   const [editCategory, setEditCategory] = useState<MovementCategory>('work');
@@ -117,6 +125,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const startEditTask = (item: DailyMovement) => {
     setEditingId(item.id);
     setEditTitle(item.title);
+    setEditDate(item.date);
     setEditTime(item.time);
     setEditLocation(item.location || '');
     setEditCategory(item.category);
@@ -129,6 +138,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     const parsedDuration = normalizeDuration(editDurationInput, 30);
     onUpdate(id, {
       title: editTitle.trim(),
+      date: editDate,
       time: editTime,
       location: editLocation.trim() || undefined,
       category: editCategory,
@@ -164,7 +174,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   }, []);
 
   const sorted = useMemo(
-    () => [...movements].sort((a, b) => a.time.localeCompare(b.time)),
+    () =>
+      [...movements].sort((a, b) =>
+        `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`)
+      ),
     [movements]
   );
 
@@ -176,7 +189,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const completedCount = movements.filter((m) => m.completed).length;
   const totalCount = movements.length;
   const pct = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);
-  const nextMove = sorted.find((m) => !m.completed) || null;
+  const todayIso = getLocalDateIso();
+  const nextMove = sorted.find((m) => !m.completed && m.date >= todayIso) || null;
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -304,7 +318,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <span>•</span>
             <span>TODAY&apos;S PLAN</span>
             <span>•</span>
-            <span>{completedCount}/{totalCount} DONE TODAY</span>
+            <span>{completedCount}/{totalCount} TASKS DONE</span>
             <span>•</span>
             <span className="lit">WEEKLY SCHEDULE</span>
             <span>•</span>
@@ -316,7 +330,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <span>•</span>
             <span>TODAY&apos;S PLAN</span>
             <span>•</span>
-            <span>{completedCount}/{totalCount} DONE TODAY</span>
+            <span>{completedCount}/{totalCount} TASKS DONE</span>
             <span>•</span>
             <span className="lit">WEEKLY SCHEDULE</span>
             <span>•</span>
@@ -384,6 +398,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 flexWrap: 'wrap',
               }}
             >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <CalendarDots size={14} weight="duotone" style={{ color: 'var(--lemon)' }} />
+                {formatDateLabel(nextMove.date)}
+              </span>
               {nextMove.location && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                   <MapPinArea size={14} weight="duotone" style={{ color: 'var(--lemon)' }} />
@@ -444,7 +462,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               type="button"
               className="btn-lemon"
               style={{ padding: '8px 15px' }}
-              onClick={onOpenAddTask}
+              onClick={() => onOpenAddTask(getLocalDateIso())}
             >
               <Plus size={15} /> Plan First Task
             </button>
@@ -472,17 +490,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 fontWeight: 700,
               }}
             >
-              Today&apos;s Plan
+              Task Schedule
             </h2>
             <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 2 }}>
-              Tap Add Task to set title, time, place, and category together.
+              Add a task with its date, time, place, and category.
             </p>
           </div>
           <button
             type="button"
             className="btn-lemon"
             style={{ padding: '9px 16px' }}
-            onClick={onOpenAddTask}
+            onClick={() => onOpenAddTask(getLocalDateIso())}
           >
             <Plus size={16} /> Add Task
           </button>
@@ -563,6 +581,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
                         required
                       />
                       <div className="form-grid-2">
+                        <input
+                          type="date"
+                          className="field-input"
+                          aria-label="Task date"
+                          style={{ padding: '7px 10px', fontSize: '0.82rem' }}
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                          required
+                        />
                         <input
                           type="time"
                           className="field-input"
@@ -659,6 +686,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                             flexWrap: 'wrap',
                           }}
                         >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                              <CalendarDots size={12} weight="duotone" />
+                              {formatDateLabel(item.date)}
+                            </span>
                           <span
                             style={{
                               fontFamily: 'var(--font-mono)',
@@ -741,7 +772,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <AirplaneTilt size={17} weight="duotone" style={{ color: 'var(--lemon)' }} />
             <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-              Next Trip: {nextTripSummary.destination}{' '}
+              Next Trip: {nextTripSummary.origin} → {nextTripSummary.destination}{' '}
               <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--lemon)' }}>
                 ({nextTripSummary.destCode})
               </span>

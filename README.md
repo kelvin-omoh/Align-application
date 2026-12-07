@@ -23,6 +23,13 @@ will trigger new deployments; an installed PWA updates from the same site URL wh
 If Firebase Authentication is enabled, add the deployed domain to Firebase Authentication's
 authorized domains.
 
+## Offline use
+
+The production build precaches the app shell and all bundled JavaScript, CSS, and static assets.
+After deploying an update, open ALIGN once while online so the new service worker can finish
+installing and caching that release. The interface and locally stored planner data remain available
+offline; cloud sync and push delivery require an internet connection.
+
 ## Device notifications
 
 On iPhone, system notifications require ALIGN to be installed on the Home Screen, iOS 16.4 or later,
@@ -49,8 +56,12 @@ traffic may require reducing the schedule frequency or upgrading a provider plan
    `https://YOUR-DOMAIN/api/push/dispatch`, schedule it every minute, and add an
    `Authorization: Bearer YOUR_CRON_SECRET` header using the same secret as Vercel.
 5. In ALIGN, each signed-in user enables Notifications on every device. iPhone users must first
-   add ALIGN to the Home Screen and allow notifications. The app registers the device after the
-   user grants permission and tests the alert. Signing out removes that device's registration.
+   add ALIGN to the Home Screen and allow notifications. The Test Alert sends a real server push
+   to verify delivery while the PWA is closed. Signing out removes that device's registration.
+
+If the VAPID key pair changes, open Notifications on each device and use Test Alert again; ALIGN
+replaces subscriptions created with the old public key. Task reminders and one-off tasks have a
+local calendar date. Trips include a start/end date and a from/to city route.
 
 Set the server-only variables under Vercel's Environment Variables, not in the browser or Git.
 Changing any environment variable requires a new deployment. Remove the cron job and rotate

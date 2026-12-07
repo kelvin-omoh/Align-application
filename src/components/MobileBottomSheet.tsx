@@ -11,11 +11,13 @@ import {
   WeekdayItem,
 } from '../types';
 import { normalizeDuration } from '../lib/duration';
+import { getLocalDateIso } from '../lib/dates';
 import { DurationInput } from './DurationInput';
 
 interface MobileBottomSheetProps {
   open: boolean;
   initialKind?: 'movement' | 'weekday' | 'reminder';
+  initialDate?: string;
   onClose: () => void;
   onAddMovement: (m: Omit<DailyMovement, 'id' | 'completed'>) => void;
   onAddWeekItem: (item: Omit<WeekdayItem, 'id' | 'completed'>) => void;
@@ -25,6 +27,7 @@ interface MobileBottomSheetProps {
 export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   open,
   initialKind = 'movement',
+  initialDate = getLocalDateIso(),
   onClose,
   onAddMovement,
   onAddWeekItem,
@@ -35,9 +38,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   useEffect(() => {
     if (open) {
       setKind(initialKind);
+      setDate(initialDate);
     }
-  }, [open, initialKind]);
+  }, [open, initialKind, initialDate]);
   const [title, setTitle] = useState('');
+  const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState('14:00');
   const [location, setLocation] = useState('');
   const [category, setCategory] = useState<MovementCategory>('transit');
@@ -55,6 +60,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
     if (kind === 'movement') {
       onAddMovement({
         title: title.trim(),
+        date,
         time,
         durationMin: parsedDuration,
         category,
@@ -72,14 +78,10 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         flexible: true,
       });
     } else {
-      const d = new Date();
-      const todayIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
       onAddReminder({
         title: title.trim(),
         time,
-        date: todayIso,
+        date,
         repeat,
       });
     }
@@ -199,7 +201,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                       ? 'Transit'
                       : kind === 'weekday'
                       ? 'Weekday'
-                      : 'Repeat'}
+                      : 'Date'}
                   </label>
                   {kind === 'movement' ? (
                     <select
@@ -227,18 +229,46 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                       ))}
                     </select>
                   ) : (
-                    <select
+                    <input
+                      type="date"
                       className="field-input"
-                      value={repeat}
-                      onChange={(e) => setRepeat(e.target.value as Reminder['repeat'])}
-                    >
-                      <option value="none">Once</option>
-                      <option value="daily">Daily</option>
-                      <option value="weekdays">Weekdays</option>
-                    </select>
+                      aria-label="Reminder date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      required
+                    />
                   )}
                 </div>
               </div>
+
+              {kind === 'reminder' && (
+                <div>
+                  <label className="field-label">Repeat</label>
+                  <select
+                    className="field-input"
+                    value={repeat}
+                    onChange={(e) => setRepeat(e.target.value as Reminder['repeat'])}
+                  >
+                    <option value="none">Once</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekdays">Weekdays</option>
+                  </select>
+                </div>
+              )}
+
+              {kind === 'movement' && (
+                <div>
+                  <label className="field-label">Date</label>
+                  <input
+                    type="date"
+                    className="field-input"
+                    aria-label="Task date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
 
               {kind !== 'reminder' && (
                 <div className="form-grid-2">

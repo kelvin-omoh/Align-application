@@ -46,7 +46,8 @@ import {
   ThemeSettings,
 } from './lib/theme';
 import { showDeviceNotification } from './lib/deviceNotifications';
-import { registerWebPush, unregisterWebPush } from './lib/webPush';
+import { getLocalDateIso, formatDateLabel } from './lib/dates';
+import { registerWebPush, sendWebPushTest, unregisterWebPush } from './lib/webPush';
 import { formatDuration } from './lib/duration';
 
 import type {
@@ -220,8 +221,13 @@ export function App() {
   const [quickSheetKind, setQuickSheetKind] = useState<'movement' | 'weekday' | 'reminder'>(
     'movement'
   );
-  const openComposer = (kind: 'movement' | 'weekday' | 'reminder') => {
+  const [quickSheetDate, setQuickSheetDate] = useState(getLocalDateIso());
+  const openComposer = (
+    kind: 'movement' | 'weekday' | 'reminder',
+    date = getLocalDateIso()
+  ) => {
     setQuickSheetKind(kind);
+    setQuickSheetDate(date);
     setQuickSheetOpen(true);
   };
   const [notifOpen, setNotifOpen] = useState(false);
@@ -458,7 +464,7 @@ export function App() {
       ...prev,
       { ...m, id: `m-${Date.now()}`, completed: false },
     ]);
-    showToast(`Added "${m.title}" to today's movement`);
+    showToast(`Added "${m.title}" for ${formatDateLabel(m.date)}`);
   };
 
   const deleteMovement = (id: string) => {
@@ -543,6 +549,7 @@ export function App() {
   const sendWeekItemToToday = (item: WeekdayItem) => {
     addMovement({
       title: item.title,
+      date: getLocalDateIso(),
       time: item.time || '14:00',
       durationMin: item.durationMin,
       category: item.category,
@@ -586,7 +593,7 @@ export function App() {
       ...prev,
       { ...r, id: `r-${Date.now()}`, completed: false, fired: false },
     ]);
-    showToast(`Reminder set for ${r.time}`);
+    showToast(`Reminder set for ${formatDateLabel(r.date)} at ${r.time}`);
   };
 
   const toggleReminder = (id: string) => {
@@ -600,11 +607,16 @@ export function App() {
       prev.map((r) => {
         if (r.id !== id) return r;
         const [h, m] = r.time.split(':').map(Number);
-        const total = ((h || 0) * 60 + (m || 0) + minutes) % (24 * 60);
+        const totalMinutes = (h || 0) * 60 + (m || 0) + minutes;
+        const total = totalMinutes % (24 * 60);
+        const [year, month, day] = r.date.split('-').map(Number);
+        const nextDate = getLocalDateIso(
+          new Date(year, month - 1, day + Math.floor(totalMinutes / (24 * 60)))
+        );
         const nextTime = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(
           total % 60
         ).padStart(2, '0')}`;
-        return { ...r, time: nextTime, fired: false };
+        return { ...r, date: nextDate, time: nextTime, fired: false };
       })
     );
     showToast(`Snoozed ${minutes} minutes`);
@@ -802,6 +814,7 @@ export function App() {
       .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
     if (!upcoming) return null;
     return {
+      origin: upcoming.origin || upcoming.originCode,
       destination: upcoming.destination,
       destCode: upcoming.destCode,
       daysUntil: getDaysUntil(upcoming.startDate),
@@ -828,11 +841,11 @@ export function App() {
     if (nextTripSummary && notifPrefs.aviationAlerts) {
       list.push({
         id: `alert-trip-${nextTripSummary.destCode}`,
-        title: `Departure: ${nextTripSummary.destination} (${nextTripSummary.destCode})`,
+        title: `Travel: ${nextTripSummary.origin} → ${nextTripSummary.destination}`,
         body:
           nextTripSummary.daysUntil <= 0
-            ? 'Departing today — confirm boarding pass & tarmac transfer.'
-            : `T-${nextTripSummary.daysUntil} days to departure. Review your executive pack list.`,
+            ? 'Departing today — confirm your route, boarding pass & transfer.'
+            : `From ${nextTripSummary.origin} to ${nextTripSummary.destination} in ${nextTripSummary.daysUntil} days.`,
         timeLabel:
           nextTripSummary.daysUntil <= 0 ? 'TODAY' : `T-${nextTripSummary.daysUntil}D`,
         kind: 'aviation',
@@ -872,13 +885,14 @@ export function App() {
   };
 
   const triggerTestNotification = async () => {
-    if (user) await registerWebPush(user);
+    if (user) {
+      const endpoint = await registerWebPush(user);
+      await sendWebPushTest(user, endpoint);
+      showToast('Server push test sent to this device.');
+      return;
+    }
     await showDeviceNotification('ALIGN Alert', 'Device notifications are working.');
-    showToast(
-      user
-        ? 'Test alert sent. Background reminders are enabled on this device.'
-        : 'Test alert sent. Sign in to enable background reminders.'
-    );
+    showToast('Test alert sent. Sign in to enable background reminders.');
   };
 
   const handleSignOut = async () => {
@@ -1151,7 +1165,7 @@ export function App() {
             userName={user?.displayName || profile.name || null}
             movements={movements}
             reminders={reminders}
-            onOpenAddTask={() => openComposer('movement')}
+            onOpenAddTask={(date) => openComposer('movement', date)}
             onOpenAddReminder={() => openComposer('reminder')}
             onToggleReminder={toggleReminder}
             onSnoozeReminder={snoozeReminder}
@@ -1347,6 +1361,7 @@ export function App() {
       <MobileBottomSheet
         open={quickSheetOpen}
         initialKind={quickSheetKind}
+        initialDate={quickSheetDate}
         onClose={() => setQuickSheetOpen(false)}
         onAddMovement={addMovement}
         onAddWeekItem={addWeekItem}

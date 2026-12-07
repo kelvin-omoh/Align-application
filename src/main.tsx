@@ -20,8 +20,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 // Register PWA Service Worker for full offline app shell & instant repeat loads
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Service worker registration optional in unsupported contexts
+    navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
+      console.error('Unable to register the ALIGN service worker:', error);
     });
   });
 }

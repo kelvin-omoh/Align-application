@@ -11,6 +11,7 @@ export default defineConfig({
     target: 'es2020',
     cssCodeSplit: true,
     minify: 'esbuild',
+    manifest: 'precache-manifest.json',
     rollupOptions: {
       output: {
         manualChunks: {

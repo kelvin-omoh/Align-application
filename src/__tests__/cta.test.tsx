@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
 
@@ -115,6 +115,7 @@ describe('VOLT.DAY — All CTAs & End-to-End Interactions', () => {
     await user.click(within(nav).getByRole('button', { name: /travel/i }));
 
     await user.click(await screen.findByRole('button', { name: /add trip/i }));
+    await user.type(await screen.findByPlaceholderText(/e.g. london/i), 'London');
     await user.type(await screen.findByPlaceholderText(/e.g. barcelona/i), 'Reykjavik');
     await user.click(screen.getByRole('button', { name: /save trip/i }));
 
@@ -149,6 +150,7 @@ describe('VOLT.DAY — All CTAs & End-to-End Interactions', () => {
     // Open Add Trip modal CTA
     await user.click(await screen.findByRole('button', { name: /^add trip$/i }));
 
+    await user.type(screen.getByPlaceholderText(/e.g. london/i), 'London');
     await user.type(screen.getByPlaceholderText(/e\.g\. barcelona/i), 'Geneva');
     await user.type(screen.getByPlaceholderText(/e\.g\. spain/i), 'Switzerland');
     await user.type(screen.getByPlaceholderText(/e\.g\. bcn/i), 'GVA');
@@ -205,9 +207,11 @@ describe('VOLT.DAY — All CTAs & End-to-End Interactions', () => {
     // 1. Mobile Quick-Add (+) FAB CTA -> add a movement -> closes
     await user.click(screen.getByRole('button', { name: /quick add movement or task/i }));
     const sheetInput = await screen.findByPlaceholderText(/what do you want to plan/i);
+    fireEvent.change(screen.getByLabelText('Task date'), { target: { value: '2031-02-14' } });
     await user.type(sheetInput, 'Investor Call');
     await user.click(screen.getByRole('button', { name: /add to today/i }));
     expect(screen.getAllByText('Investor Call').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Feb 14, 2031').length).toBeGreaterThan(0);
 
     // 2. Reminders CTAs: Click "+ Add Reminder" -> opens Reminder modal -> Set -> Edit -> Snooze +10m -> Done -> Delete
     await user.click(screen.getByRole('button', { name: /add reminder/i }));

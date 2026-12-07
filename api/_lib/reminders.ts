@@ -18,6 +18,15 @@ export interface ReminderData {
   fired?: boolean;
 }
 
+export function isPushSubscriptionData(value: unknown): value is PushSubscriptionData {
+  if (typeof value !== 'object' || value === null) return false;
+  const subscription = value as Record<string, unknown>;
+  if (typeof subscription.endpoint !== 'string') return false;
+  if (typeof subscription.keys !== 'object' || subscription.keys === null) return false;
+  const keys = subscription.keys as Record<string, unknown>;
+  return typeof keys.p256dh === 'string' && typeof keys.auth === 'string';
+}
+
 export function stableId(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }

@@ -3,6 +3,7 @@ import type { DocumentReference } from 'firebase-admin/firestore';
 import { getAdminServices, FieldValue } from '../_lib/admin.js';
 import {
   isReminderDue,
+  isPushSubscriptionData,
   matchesCronSecret,
   stableId,
   type PushSubscriptionData,
@@ -133,11 +134,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const subscriptions = registeredSubscriptions
         .filter(
           (item): item is typeof item & { value: { subscription: PushSubscriptionData; timeZone: string } } =>
-            isRecord(item.value.subscription) &&
-            typeof item.value.subscription.endpoint === 'string' &&
-            isRecord(item.value.subscription.keys) &&
-            typeof item.value.subscription.keys.p256dh === 'string' &&
-            typeof item.value.subscription.keys.auth === 'string' &&
+            isPushSubscriptionData(item.value.subscription) &&
             typeof item.value.timeZone === 'string'
         );
 

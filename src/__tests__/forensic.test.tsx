@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as firebaseAuth from 'firebase/auth';
 import App from '../App';
@@ -251,28 +251,39 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
     it('handles reminder creation, editing, +10m hour-boundary snooze, completion, and deletion', async () => {
       const { user } = renderApp();
 
-      // Add reminder at 14:55
+      // Add reminder at 23:55
       await user.click(screen.getByRole('button', { name: /add reminder/i }));
       await user.type(await screen.findByPlaceholderText(/what do you want to plan/i), 'Take Medication');
+      fireEvent.change(screen.getByLabelText('Reminder date'), {
+        target: { value: '2030-01-02' },
+      });
       const timeInput = document.querySelector('input[type="time"]') as HTMLInputElement;
       await user.clear(timeInput);
-      await user.type(timeInput, '14:55');
+      await user.type(timeInput, '23:55');
       await user.click(screen.getByRole('button', { name: /set reminder/i }));
 
       expect(screen.getByText('Take Medication')).toBeInTheDocument();
-      expect(screen.getByText('14:55')).toBeInTheDocument();
+      expect(screen.getByText('23:55')).toBeInTheDocument();
+      expect(screen.getByText('Jan 2, 2030')).toBeInTheDocument();
 
-      // Snooze +10m -> must roll over cleanly from 14:55 to 15:05
+      // Snooze +10m -> roll over both the time and date.
       await user.click(screen.getByTitle(/snooze 10 minutes/i));
-      expect(screen.getByText('15:05')).toBeInTheDocument();
+      expect(screen.getByText('00:05')).toBeInTheDocument();
+      expect(screen.getByText('Jan 3, 2030')).toBeInTheDocument();
 
       // Edit reminder title & repeat
       await user.click(screen.getByRole('button', { name: /edit reminder take medication/i }));
       const editTitle = screen.getByPlaceholderText(/reminder title/i);
       await user.clear(editTitle);
       await user.type(editTitle, 'Take Vitamins');
+      const editForm = editTitle.closest('form');
+      if (!editForm) throw new Error('Reminder edit form was not found.');
+      fireEvent.change(within(editForm).getByLabelText('Reminder date'), {
+        target: { value: '2030-01-04' },
+      });
       await user.click(screen.getByRole('button', { name: /save reminder/i }));
       expect(screen.getByText('Take Vitamins')).toBeInTheDocument();
+      expect(screen.getByText('Jan 4, 2030')).toBeInTheDocument();
 
       // Mark done & delete
       await user.click(screen.getByRole('button', { name: /mark reminder take vitamins done/i }));
@@ -322,6 +333,7 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
 
       // Create Trip
       await user.click(await screen.findByRole('button', { name: /^add trip$/i }));
+      await user.type(screen.getByPlaceholderText(/e\.g\. london/i), 'London');
       await user.type(screen.getByPlaceholderText(/e\.g\. barcelona/i), 'Tokyo');
       await user.type(screen.getByPlaceholderText(/e\.g\. spain/i), 'Japan');
       await user.type(screen.getByPlaceholderText(/e\.g\. bcn/i), 'HND');
@@ -329,6 +341,7 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
 
       expect(screen.getAllByText('Tokyo').length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByText('HND').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/London → Tokyo/)).toBeInTheDocument();
 
       // Add itinerary stop
       await user.click(screen.getByRole('button', { name: /add stop/i }));

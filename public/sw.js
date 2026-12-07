@@ -1,7 +1,8 @@
-const CACHE_NAME = 'align-pwa-v4';
+const CACHE_NAME = 'align-pwa-v5';
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/precache-manifest.json',
   '/manifest.webmanifest',
   '/icon-192.svg',
   '/icon-512.svg',
@@ -11,10 +12,27 @@ const APP_SHELL = [
   '/apple-touch-icon.png',
 ];
 
+async function precacheAppShell() {
+  const response = await fetch('/precache-manifest.json', { cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(`Unable to load the app asset manifest (${response.status}).`);
+  }
+
+  const manifest = await response.json();
+  const assets = new Set(APP_SHELL);
+  for (const entry of Object.values(manifest)) {
+    if (typeof entry.file === 'string') assets.add(new URL(entry.file, self.location.origin).href);
+    for (const file of [...(entry.css || []), ...(entry.assets || [])]) {
+      if (typeof file === 'string') assets.add(new URL(file, self.location.origin).href);
+    }
+  }
+
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll([...assets]);
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
-  );
+  event.waitUntil(precacheAppShell());
   self.skipWaiting();
 });
 
@@ -88,7 +106,10 @@ self.addEventListener('fetch', (event) => {
             .then((cache) => cache.put(request, response.clone()))
             .then(() => response);
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(async () => {
+          const cachedPage = await caches.match(request, { ignoreSearch: true });
+          return cachedPage || caches.match('/index.html') || Response.error();
+        })
     );
     return;
   }
@@ -109,7 +130,7 @@ self.addEventListener('fetch', (event) => {
             }
             return response;
           })
-          .catch(() => cached);
+          .catch(() => cached || Response.error());
 
         return cached || networkFetch;
       })

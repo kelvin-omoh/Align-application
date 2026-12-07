@@ -9,6 +9,7 @@ export type DayKey = 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat' | 'Sun';
 export interface DailyMovement {
   id: string;
   title: string;
+  date: string; // YYYY-MM-DD
   time: string; // HH:MM 24h
   durationMin: number;
   category: MovementCategory;
@@ -50,6 +51,7 @@ export interface ItineraryStop {
 
 export interface Trip {
   id: string;
+  origin?: string;
   destination: string;
   country: string;
   originCode: string;
