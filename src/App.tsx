@@ -717,6 +717,14 @@ export function App() {
     showToast(`Trip to ${trip.destination} saved`);
   };
 
+  const updateTrip = (
+    id: string,
+    patch: Partial<Omit<Trip, 'id' | 'packing' | 'itinerary'>>
+  ) => {
+    setTrips((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    showToast(`Trip to ${patch.destination || 'your destination'} updated`);
+  };
+
   const deleteTrip = (id: string) => {
     setTrips((prev) => prev.filter((t) => t.id !== id));
     showToast('Trip removed');
@@ -1234,6 +1242,7 @@ export function App() {
               key="travel"
               trips={trips}
               onAddTrip={addTrip}
+              onUpdateTrip={updateTrip}
               onDeleteTrip={deleteTrip}
               onUpdateTripStatus={updateTripStatus}
               onUpdateTripNotes={updateTripNotes}

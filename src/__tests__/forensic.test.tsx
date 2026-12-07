@@ -363,6 +363,16 @@ describe('ALIGN — Forensic End-to-End Verification Suite', () => {
       await user.click(screen.getByRole('button', { name: /mark passport as packed/i }));
       expect(screen.getByText('50% (1/2)')).toBeInTheDocument();
 
+      // Edit the trip without dropping the packing list
+      await user.click(screen.getByRole('button', { name: /edit trip/i }));
+      const editDestination = screen.getByPlaceholderText(/e\.g\. barcelona/i);
+      await user.clear(editDestination);
+      await user.type(editDestination, 'Osaka');
+      await user.click(screen.getByRole('button', { name: /save changes/i }));
+      expect(screen.getAllByText('Osaka').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText('Passport')).toBeInTheDocument();
+      expect(screen.queryByText('Tokyo')).not.toBeInTheDocument();
+
       // Delete Trip -> returns to clean empty state
       await user.click(screen.getByRole('button', { name: /delete trip/i }));
       await waitFor(() => {

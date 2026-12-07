@@ -26,6 +26,10 @@ import { getLocalDateIso } from '../lib/dates';
 interface TravelViewProps {
   trips: Trip[];
   onAddTrip: (trip: Omit<Trip, 'id' | 'packing' | 'itinerary'>) => void;
+  onUpdateTrip: (
+    id: string,
+    patch: Partial<Omit<Trip, 'id' | 'packing' | 'itinerary'>>
+  ) => void;
   onDeleteTrip: (id: string) => void;
   onUpdateTripStatus: (id: string, status: Trip['status']) => void;
   onUpdateTripNotes: (id: string, notes: string) => void;
@@ -67,6 +71,7 @@ function StopIcon({ type }: { type: ItineraryStop['type'] }) {
 export const TravelView: React.FC<TravelViewProps> = ({
   trips,
   onAddTrip,
+  onUpdateTrip,
   onDeleteTrip,
   onUpdateTripStatus,
   onUpdateTripNotes,
@@ -121,6 +126,8 @@ export const TravelView: React.FC<TravelViewProps> = ({
   const [endDate, setEndDate] = useState(getLocalDateIso);
   const [transportLabel, setTransportLabel] = useState('');
   const [stayLabel, setStayLabel] = useState('');
+  const [confirmationCode, setConfirmationCode] = useState('');
+  const [editingTripId, setEditingTripId] = useState<string | null>(null);
 
   const selectedTrip = useMemo(
     () => trips.find((t) => t.id === selectedId) || trips[0] || null,
@@ -133,10 +140,52 @@ export const TravelView: React.FC<TravelViewProps> = ({
     setTimeout(() => setCopiedCode(false), 1800);
   };
 
-  const handleCreateTrip = (e: React.FormEvent) => {
+  const resetTripForm = () => {
+    setEditingTripId(null);
+    setOrigin('');
+    setDestination('');
+    setCountry('');
+    setOriginCode('');
+    setDestCode('');
+    setStartDate(getLocalDateIso());
+    setEndDate(getLocalDateIso());
+    setTransportLabel('');
+    setStayLabel('');
+    setConfirmationCode('');
+  };
+
+  const closeTripModal = () => {
+    setShowTripModal(false);
+    resetTripForm();
+  };
+
+  const openCreateTrip = () => {
+    resetTripForm();
+    setShowTripModal(true);
+  };
+
+  const openEditTrip = (trip: Trip) => {
+    setSelectedId(trip.id);
+    setEditingTripId(trip.id);
+    setOrigin(trip.origin || '');
+    setDestination(trip.destination);
+    setCountry(trip.country === 'International' ? '' : trip.country);
+    setOriginCode(trip.originCode === 'HOM' ? '' : trip.originCode);
+    setDestCode(trip.destCode);
+    setStartDate(trip.startDate);
+    setEndDate(trip.endDate);
+    setTransportLabel(
+      trip.transportLabel === 'Flight / Transfer TBD' ? '' : trip.transportLabel
+    );
+    setStayLabel(trip.stayLabel === 'Hotel / Stay TBD' ? '' : trip.stayLabel);
+    setConfirmationCode(trip.confirmationCode);
+    setShowTripModal(true);
+  };
+
+  const handleSaveTrip = (e: React.FormEvent) => {
     e.preventDefault();
     if (!origin.trim() || !destination.trim()) return;
-    onAddTrip({
+    const details = {
       origin: origin.trim(),
       destination: destination.trim(),
       country: country.trim() || 'International',
@@ -144,20 +193,24 @@ export const TravelView: React.FC<TravelViewProps> = ({
       destCode: (destCode.trim() || destination.trim().slice(0, 3)).toUpperCase().slice(0, 3),
       startDate,
       endDate,
-      status: 'upcoming',
       transportLabel: transportLabel.trim() || 'Flight / Transfer TBD',
       stayLabel: stayLabel.trim() || 'Hotel / Stay TBD',
-      confirmationCode: `ALG-${Math.floor(100 + Math.random() * 900)}X`,
-      notes: '',
-    });
-    setOrigin('');
-    setDestination('');
-    setCountry('');
-    setOriginCode('');
-    setDestCode('');
-    setTransportLabel('');
-    setStayLabel('');
-    setShowTripModal(false);
+    };
+    if (editingTripId) {
+      onUpdateTrip(editingTripId, {
+        ...details,
+        confirmationCode:
+          confirmationCode.trim() || `ALG-${Math.floor(100 + Math.random() * 900)}X`,
+      });
+    } else {
+      onAddTrip({
+        ...details,
+        status: 'upcoming',
+        confirmationCode: `ALG-${Math.floor(100 + Math.random() * 900)}X`,
+        notes: '',
+      });
+    }
+    closeTripModal();
   };
 
   const handleAddPack = (e: React.FormEvent) => {
@@ -263,7 +316,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
             type="button"
             className="btn-lemon"
             style={{ padding: '11px 18px' }}
-            onClick={() => setShowTripModal(true)}
+            onClick={openCreateTrip}
           >
             <Plus size={16} weight="bold" /> Add Trip
           </button>
@@ -388,7 +441,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
 
                 <div className="ticket-divider" />
 
-                <div className="ticket-bottom">
+                <div className="ticket-bottom" style={{ alignItems: 'flex-start' }}>
                   <div>
                     <div
                       style={{
@@ -402,6 +455,32 @@ export const TravelView: React.FC<TravelViewProps> = ({
                     </div>
                     <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)', marginTop: 2 }}>
                       {trip.transportLabel}
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                        aria-label={`Edit ${trip.destination}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          openEditTrip(trip);
+                        }}
+                      >
+                        <PencilSimpleLine size={13} weight="duotone" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        style={{ padding: '6px 10px', fontSize: '0.75rem' }}
+                        aria-label={`Delete ${trip.destination}`}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onDeleteTrip(trip.id);
+                        }}
+                      >
+                        <Trash size={13} weight="duotone" /> Delete
+                      </button>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
@@ -435,7 +514,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
                 type="button"
                 className="btn-lemon"
                 style={{ marginTop: 14 }}
-                onClick={() => setShowTripModal(true)}
+                onClick={openCreateTrip}
               >
                 <Plus size={15} weight="bold" /> Add First Trip
               </button>
@@ -527,11 +606,19 @@ export const TravelView: React.FC<TravelViewProps> = ({
                 </select>
                 <button
                   type="button"
-                  className="btn-icon"
-                  title="Delete trip"
+                  className="btn-ghost"
+                  aria-label="Edit trip"
+                  onClick={() => openEditTrip(selectedTrip)}
+                >
+                  <PencilSimpleLine size={15} weight="duotone" /> Edit
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  aria-label="Delete trip"
                   onClick={() => onDeleteTrip(selectedTrip.id)}
                 >
-                  <Trash size={15} weight="duotone" />
+                  <Trash size={15} weight="duotone" /> Delete
                 </button>
               </div>
             </div>
@@ -874,7 +961,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="modal-backdrop"
-            onClick={() => setShowTripModal(false)}
+            onClick={closeTripModal}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.94, y: 12 }}
@@ -892,7 +979,7 @@ export const TravelView: React.FC<TravelViewProps> = ({
                 }}
               >
                 <div>
-                  <span className="section-kicker">New Trip</span>
+                  <span className="section-kicker">{editingTripId ? 'Edit Trip' : 'New Trip'}</span>
                   <h3
                     style={{
                       fontFamily: 'var(--font-display)',
@@ -901,19 +988,20 @@ export const TravelView: React.FC<TravelViewProps> = ({
                       marginTop: 2,
                     }}
                   >
-                    Plan a Trip
+                    {editingTripId ? 'Update this trip' : 'Plan a Trip'}
                   </h3>
                 </div>
                 <button
                   type="button"
                   className="btn-icon"
-                  onClick={() => setShowTripModal(false)}
+                  aria-label="Close trip form"
+                  onClick={closeTripModal}
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              <form onSubmit={handleCreateTrip} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <form onSubmit={handleSaveTrip} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <div className="form-grid-2">
                   <div>
                     <label className="field-label">From City / Airport *</label>
@@ -1017,16 +1105,25 @@ export const TravelView: React.FC<TravelViewProps> = ({
                   />
                 </div>
 
+                {editingTripId && (
+                  <div>
+                    <label className="field-label">Confirmation Code</label>
+                    <input
+                      className="field-input"
+                      placeholder="e.g. ALG-482X"
+                      value={confirmationCode}
+                      onChange={(e) => setConfirmationCode(e.target.value.toUpperCase())}
+                    />
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => setShowTripModal(false)}
-                  >
+                  <button type="button" className="btn-ghost" onClick={closeTripModal}>
                     Cancel
                   </button>
                   <button type="submit" className="btn-lemon">
-                    <AirplaneTilt size={16} weight="duotone" /> Save Trip
+                    <AirplaneTilt size={16} weight="duotone" />{' '}
+                    {editingTripId ? 'Save Changes' : 'Save Trip'}
                   </button>
                 </div>
               </form>
