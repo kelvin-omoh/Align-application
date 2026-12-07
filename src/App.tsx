@@ -52,7 +52,7 @@ import {
   isOneSignalConfigured,
   registerOneSignalPush,
   sendOneSignalTest,
-  syncOneSignalSubscription,
+  watchOneSignalSubscription,
   unregisterOneSignalPush,
 } from './lib/oneSignal';
 import { formatDuration } from './lib/duration';
@@ -343,9 +343,20 @@ export function App() {
 
   useEffect(() => {
     if (!user || !isOneSignalConfigured()) return;
-    void syncOneSignalSubscription(user).catch((error: unknown) => {
-      console.error('Unable to sync the OneSignal device subscription:', error);
-    });
+    let active = true;
+    let stopWatching: (() => void) | null = null;
+    void watchOneSignalSubscription(user)
+      .then((stop) => {
+        if (active) stopWatching = stop;
+        else stop();
+      })
+      .catch((error: unknown) => {
+        console.error('Unable to watch the OneSignal device subscription:', error);
+      });
+    return () => {
+      active = false;
+      stopWatching?.();
+    };
   }, [user?.uid]);
 
   // Lock background page scroll whenever a modal or bottom sheet is open

@@ -121,8 +121,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let sent = 0;
   let skipped = 0;
   let failures = 0;
+  let remindersScanned = 0;
+  let subscriptionsScanned = 0;
+  let dueDeliveries = 0;
+  let attempts = 0;
+  let usersScanned = 0;
 
   for (const { userRef, subscriptions: registeredSubscriptions } of subscriptionsByUser.values()) {
+    usersScanned += 1;
     try {
       const plannerRef = userRef.collection('planner').doc('volt');
       const plannerSnapshot = await plannerRef.get();
@@ -132,11 +138,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const reminders = readReminders(plannerSnapshot.data()?.reminders);
+      remindersScanned += reminders.length;
       const subscriptions = registeredSubscriptions.filter(
         (item): item is typeof item & { value: { subscriptionId: string; timeZone: string } } =>
           isOneSignalSubscriptionId(item.value.subscriptionId) &&
           typeof item.value.timeZone === 'string'
       );
+      subscriptionsScanned += subscriptions.length;
 
       for (const reminder of reminders) {
         let hasDueDevice = false;
@@ -144,6 +152,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         for (const { ref, value } of subscriptions) {
           if (!isReminderDue(reminder, value.timeZone, now)) continue;
           hasDueDevice = true;
+          dueDeliveries += 1;
 
           const deliveryRef = userRef
             .collection('notificationDeliveries')
@@ -164,13 +173,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
 
           try {
-            await sendOneSignalPush(value.subscriptionId, {
+            attempts += 1;
+            const delivery = await sendOneSignalPush(value.subscriptionId, {
               title: 'ALIGN Reminder',
               body: reminder.title,
             });
             await deliveryRef.set({
               status: 'sent',
               sentAt: FieldValue.serverTimestamp(),
+              providerMessageId: delivery.messageId,
+              providerRecipients: delivery.recipients,
             });
             sent += 1;
           } catch (error) {
@@ -185,7 +197,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               continue;
             }
             await deliveryRef.delete();
-            console.error(`Unable to send reminder "${reminder.id}" to ${userRef.id}:`, error);
+            console.error(
+              `Unable to send reminder "${reminder.id}" to ${userRef.id}:`,
+              error
+            );
             failures += 1;
             allDueDevicesSettled = false;
           }
@@ -201,7 +216,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (failures > 0) {
-    return res.status(500).json({ sent, skipped, failures });
+    return res.status(500).json({
+      usersScanned,
+      subscriptionsScanned,
+      remindersScanned,
+      dueDeliveries,
+      attempts,
+      sent,
+      skipped,
+      failures,
+    });
   }
-  return res.status(200).json({ sent, skipped, failures });
+  return res.status(200).json({
+    usersScanned,
+    subscriptionsScanned,
+    remindersScanned,
+    dueDeliveries,
+    attempts,
+    sent,
+    skipped,
+    failures,
+  });
 }

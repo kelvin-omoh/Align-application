@@ -43,6 +43,7 @@ afterEach(() => {
 
 describe('OneSignal device registration', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     vi.resetModules();
     vi.stubEnv('VITE_ONESIGNAL_APP_ID', 'onesignal-app-id');
     mocks.init.mockResolvedValue(undefined);
@@ -100,5 +101,27 @@ describe('OneSignal device registration', () => {
       })
     ).rejects.toThrow('Push is not supported here');
     expect(mocks.requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('registers a subscription that becomes available after sign-in', async () => {
+    mocks.pushSubscription.id = null;
+    mocks.pushSubscription.optedIn = false;
+    const { watchOneSignalSubscription } = await import('../lib/oneSignal');
+    const user = { getIdToken: vi.fn().mockResolvedValue('firebase-token') };
+    const stopWatching = await watchOneSignalSubscription(user);
+
+    expect(fetch).not.toHaveBeenCalled();
+    const [[, listener]] = mocks.addEventListener.mock.calls;
+    mocks.pushSubscription.id = '123e4567-e89b-12d3-a456-426614174000';
+    mocks.pushSubscription.optedIn = true;
+    listener({
+      current: {
+        id: mocks.pushSubscription.id,
+        optedIn: true,
+      },
+    });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    stopWatching();
+    expect(mocks.removeEventListener).toHaveBeenCalledOnce();
   });
 });

@@ -26,7 +26,7 @@ export class OneSignalApiError extends Error {
 export async function sendOneSignalPush(
   subscriptionId: string,
   payload: { title: string; body: string }
-): Promise<void> {
+): Promise<{ messageId: string; recipients: number | null }> {
   const appId = process.env.VITE_ONESIGNAL_APP_ID;
   const apiKey = process.env.ONESIGNAL_REST_API_KEY;
   if (!appId || !apiKey) {
@@ -77,15 +77,16 @@ export async function sendOneSignalPush(
     throw new OneSignalApiError('OneSignal returned an invalid notification response.', 502);
   }
 
-  if (
-    typeof result === 'object' &&
-    result !== null &&
-    'recipients' in result &&
-    result.recipients === 0
-  ) {
+  const recipients =
+    'recipients' in result && typeof result.recipients === 'number'
+      ? result.recipients
+      : null;
+  if (recipients === 0) {
     throw new OneSignalApiError(
       'OneSignal has no active device subscription for this registration.',
       410
     );
   }
+
+  return { messageId: result.id, recipients };
 }

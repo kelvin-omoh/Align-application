@@ -25,22 +25,44 @@ export function initializeOneSignal(): Promise<void> {
   return initialization;
 }
 
-async function saveSubscription(user: Pick<User, 'getIdToken'>, subscriptionId: string) {
-  const response = await fetch('/api/push/subscribe', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${await user.getIdToken()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      subscriptionId,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    }),
-  });
-  if (!response.ok) {
-    const result = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(result?.error || 'This device could not be registered for reminders.');
+async function saveSubscription(
+  user: Pick<User, 'getIdToken'>,
+  subscriptionId: string
+): Promise<void> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${await user.getIdToken()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          subscriptionId,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        }),
+      });
+      if (response.ok) return;
+
+      const result = (await response.json().catch(() => null)) as { error?: string } | null;
+      lastError = new Error(
+        result?.error || 'This device could not be registered for reminders.'
+      );
+      if (response.status < 500 && response.status !== 429) throw lastError;
+    } catch (error) {
+      if (error === lastError) throw error;
+      lastError =
+        error instanceof Error
+          ? error
+          : new Error('This device could not be registered for reminders.');
+    }
+
+    if (attempt < 2) {
+      await new Promise((resolve) => window.setTimeout(resolve, 500 * 2 ** attempt));
+    }
   }
+  throw lastError || new Error('This device could not be registered for reminders.');
 }
 
 function waitForSubscriptionId(timeoutMs = 10_000): Promise<string> {
@@ -77,14 +99,33 @@ function waitForSubscriptionId(timeoutMs = 10_000): Promise<string> {
   });
 }
 
-export async function syncOneSignalSubscription(
+export async function watchOneSignalSubscription(
   user: Pick<User, 'getIdToken'>
-): Promise<void> {
+): Promise<() => void> {
   await initializeOneSignal();
-  const subscriptionId = OneSignal.User.PushSubscription.id;
-  if (subscriptionId && OneSignal.User.PushSubscription.optedIn) {
-    await saveSubscription(user, subscriptionId);
-  }
+  let active = true;
+  let lastSavedId: string | null = null;
+  const pushSubscription = OneSignal.User.PushSubscription;
+  const syncCurrentSubscription = () => {
+    const subscriptionId = pushSubscription.id;
+    if (!active || !subscriptionId || !pushSubscription.optedIn || lastSavedId === subscriptionId) {
+      return;
+    }
+    lastSavedId = subscriptionId;
+    void saveSubscription(user, subscriptionId).catch((error: unknown) => {
+      if (lastSavedId === subscriptionId) lastSavedId = null;
+      console.error('Unable to register this OneSignal device for reminders:', error);
+    });
+  };
+  const onChange = () => syncCurrentSubscription();
+
+  pushSubscription.addEventListener('change', onChange);
+  syncCurrentSubscription();
+
+  return () => {
+    active = false;
+    pushSubscription.removeEventListener('change', onChange);
+  };
 }
 
 export async function registerOneSignalPush(

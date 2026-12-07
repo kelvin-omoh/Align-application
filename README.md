@@ -58,6 +58,11 @@ and registered devices are considered.
    add ALIGN to the Home Screen, open its icon, and allow notifications. The Test Alert sends a
    real notification through OneSignal. Signing out removes that device's reminder registration.
 
+The dispatcher response reports `usersScanned`, `subscriptionsScanned`, `remindersScanned`,
+`dueDeliveries`, `attempts`, `sent`, `skipped`, and `failures`. For a test reminder, check the
+cron execution at its scheduled time: `dueDeliveries: 0` means the reminder/device/time-zone data
+did not match; `attempts: 1` and `sent: 1` means OneSignal accepted the message.
+
 The old VAPID environment variables are no longer used and can be removed from Vercel after the
 OneSignal deployment is working.
 
