@@ -32,37 +32,38 @@ offline; cloud sync and push delivery require an internet connection.
 
 ## Device notifications
 
-On iPhone, system notifications require ALIGN to be installed on the Home Screen, iOS 16.4 or later,
-and notification permission. On supported browsers, signed-in users can enable Web Push from the
-Notifications panel. Guests can still receive alerts while ALIGN is open.
+Background notifications use OneSignal. On iPhone, ALIGN must be added to the Home Screen and
+opened as a web app on iOS 16.4 or later; the user must then enable notifications from inside ALIGN.
+Guests can still receive alerts while ALIGN is open.
 
 ### Configure background reminders
 
-Background reminders use Vercel API routes, Firebase Admin, Web Push, and a free cron-job.org
+Background reminders use OneSignal, Vercel API routes, Firebase Admin, and the existing cron-job.org
 schedule. The scheduler calls the protected dispatcher once per minute; delivery is best-effort,
 not guaranteed to happen at the exact reminder minute. Only signed-in users' Firestore reminders
-and registered devices are considered. Vercel and Firebase free plans have usage limits, so higher
-traffic may require reducing the schedule frequency or upgrading a provider plan.
+and registered devices are considered.
 
-1. Generate a VAPID key pair locally with `npx web-push generate-vapid-keys`. Keep the private key
-   private. Set `VITE_WEB_PUSH_PUBLIC_KEY` in Vercel to the public key and rebuild/redeploy.
-2. In Firebase Console, create a service account with access to the project's Firestore and
-   Authentication. Set its full JSON contents as the server-only `FIREBASE_SERVICE_ACCOUNT_JSON`
-   environment variable in Vercel. Never prefix it with `VITE_` or commit it.
-3. Set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` in Vercel. The subject should be
-   a `mailto:` address you control. Generate a unique `CRON_SECRET` locally (for example,
-   `openssl rand -base64 32`) and add it to Vercel.
-4. Deploy the Vercel project. In cron-job.org, create a POST job to
+1. Create a OneSignal app and enable its **Web Push** platform. Select **Custom Code**, set the
+   production site URL, and copy the app ID and REST API key from **Settings → Keys & IDs**.
+2. Set `VITE_ONESIGNAL_APP_ID` in Vercel to the app ID and `ONESIGNAL_REST_API_KEY` as a
+   server-only **Secret**. Keep the REST API key private. VAPID keys are managed by OneSignal.
+3. Keep the Firebase Admin service account in the server-only `FIREBASE_SERVICE_ACCOUNT_JSON`
+   variable. Generate a unique `CRON_SECRET` locally (for example, `openssl rand -base64 32`) and
+   add it to Vercel.
+4. Deploy the Vercel project. In OneSignal, confirm the worker is publicly available at
+   `https://YOUR-DOMAIN/push/onesignal/OneSignalSDKWorker.js`. In cron-job.org, keep the POST job to
    `https://YOUR-DOMAIN/api/push/dispatch`, schedule it every minute, and add an
    `Authorization: Bearer YOUR_CRON_SECRET` header using the same secret as Vercel.
 5. In ALIGN, each signed-in user enables Notifications on every device. iPhone users must first
-   add ALIGN to the Home Screen and allow notifications. The Test Alert sends a real server push
-   to verify delivery while the PWA is closed. Signing out removes that device's registration.
+   add ALIGN to the Home Screen, open its icon, and allow notifications. The Test Alert sends a
+   real notification through OneSignal. Signing out removes that device's reminder registration.
 
-If the VAPID key pair changes, open Notifications on each device and use Test Alert again; ALIGN
-replaces subscriptions created with the old public key. Task reminders and one-off tasks have a
-local calendar date. Trips include a start/end date and a from/to city route.
+The old VAPID environment variables are no longer used and can be removed from Vercel after the
+OneSignal deployment is working.
+
+Task reminders and one-off tasks have a local calendar date. Trips include a start/end date and a
+from/to city route.
 
 Set the server-only variables under Vercel's Environment Variables, not in the browser or Git.
-Changing any environment variable requires a new deployment. Remove the cron job and rotate
+Changing environment variables requires a new deployment. Remove the cron job and rotate
 `CRON_SECRET` if it is ever exposed.

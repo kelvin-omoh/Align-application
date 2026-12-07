@@ -70,7 +70,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
 
   const unreadCount = alerts.filter((a) => !a.read).length;
 
-  const sendTestAlert = async () => {
+  const sendTestAlert = async (): Promise<boolean> => {
     try {
       await onTriggerTestAlert();
       setStatusMessage(
@@ -78,10 +78,12 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
           ? 'A server push test was sent to this device. Scheduled reminders can reach it while ALIGN is closed.'
           : 'Test alert sent. Sign in to receive reminders while ALIGN is closed.'
       );
+      return true;
     } catch (error) {
       setStatusMessage(
         error instanceof Error ? error.message : 'Could not enable device notifications.'
       );
+      return false;
     }
   };
 
@@ -113,6 +115,15 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({
     }
 
     try {
+      if (isSignedIn) {
+        if (await sendTestAlert()) {
+          setPermission('granted');
+        } else {
+          setPermission(Notification.permission);
+        }
+        return;
+      }
+
       const res = await Notification.requestPermission();
       setPermission(res);
       if (res === 'granted') {

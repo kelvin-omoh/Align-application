@@ -2,17 +2,18 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { DocumentReference } from 'firebase-admin/firestore';
 import { getAdminServices, FieldValue } from '../_lib/admin.js';
 import {
+  isOneSignalSubscriptionId,
+  sendOneSignalPush,
+} from '../_lib/oneSignal.js';
+import {
   isReminderDue,
-  isPushSubscriptionData,
   matchesCronSecret,
   stableId,
-  type PushSubscriptionData,
   type ReminderData,
 } from '../_lib/reminders.js';
-import { sendWebPush } from '../_lib/webPush.js';
 
 interface StoredSubscription {
-  subscription?: PushSubscriptionData;
+  subscriptionId?: string;
   timeZone?: string;
 }
 
@@ -131,12 +132,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const reminders = readReminders(plannerSnapshot.data()?.reminders);
-      const subscriptions = registeredSubscriptions
-        .filter(
-          (item): item is typeof item & { value: { subscription: PushSubscriptionData; timeZone: string } } =>
-            isPushSubscriptionData(item.value.subscription) &&
-            typeof item.value.timeZone === 'string'
-        );
+      const subscriptions = registeredSubscriptions.filter(
+        (item): item is typeof item & { value: { subscriptionId: string; timeZone: string } } =>
+          isOneSignalSubscriptionId(item.value.subscriptionId) &&
+          typeof item.value.timeZone === 'string'
+      );
 
       for (const reminder of reminders) {
         let hasDueDevice = false;
@@ -149,7 +149,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             .collection('notificationDeliveries')
             .doc(
               stableId(
-                `${reminder.id}:${reminder.date}:${reminder.time}:${value.subscription.endpoint}`
+                `${reminder.id}:${reminder.date}:${reminder.time}:${value.subscriptionId}`
               )
             );
           const claim = await claimDelivery(deliveryRef, now.getTime());
@@ -164,10 +164,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           }
 
           try {
-            await sendWebPush(value.subscription, {
+            await sendOneSignalPush(value.subscriptionId, {
               title: 'ALIGN Reminder',
               body: reminder.title,
-              url: '/',
             });
             await deliveryRef.set({
               status: 'sent',

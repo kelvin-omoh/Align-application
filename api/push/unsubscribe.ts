@@ -1,6 +1,9 @@
-import { createHash } from 'node:crypto';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { ApiError, getAdminServices, requireUserId } from '../_lib/admin.js';
+import {
+  isOneSignalSubscriptionId,
+  oneSignalSubscriptionKey,
+} from '../_lib/oneSignal.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -15,11 +18,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const uid = await requireUserId(req);
     const body: unknown = req.body;
-    if (!isRecord(body) || typeof body.endpoint !== 'string' || body.endpoint.length > 4096) {
-      throw new ApiError('A valid device endpoint is required.', 400);
+    if (!isRecord(body) || !isOneSignalSubscriptionId(body.subscriptionId)) {
+      throw new ApiError('A valid OneSignal subscription ID is required.', 400);
     }
 
-    const id = createHash('sha256').update(body.endpoint).digest('hex');
+    const id = oneSignalSubscriptionKey(body.subscriptionId);
     const { db } = getAdminServices();
     await db.collection('users').doc(uid).collection('pushSubscriptions').doc(id).delete();
     return res.status(200).json({ removed: true });
@@ -27,7 +30,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (error instanceof ApiError) {
       return res.status(error.statusCode).json({ error: error.message });
     }
-    console.error('Unable to remove Web Push subscription:', error);
+    console.error('Unable to remove OneSignal subscription:', error);
     return res.status(500).json({ error: 'Unable to remove this device from notifications.' });
   }
 }

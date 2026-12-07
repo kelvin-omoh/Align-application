@@ -47,7 +47,14 @@ import {
 } from './lib/theme';
 import { showDeviceNotification } from './lib/deviceNotifications';
 import { getLocalDateIso, formatDateLabel } from './lib/dates';
-import { registerWebPush, sendWebPushTest, unregisterWebPush } from './lib/webPush';
+import {
+  initializeOneSignal,
+  isOneSignalConfigured,
+  registerOneSignalPush,
+  sendOneSignalTest,
+  syncOneSignalSubscription,
+  unregisterOneSignalPush,
+} from './lib/oneSignal';
 import { formatDuration } from './lib/duration';
 
 import type {
@@ -326,6 +333,20 @@ export function App() {
 
   const showWelcomeAuth = authReady && !user && !guestMode;
   const anyModalOpen = syncModalOpen || showWelcomeAuth || quickSheetOpen || notifOpen;
+
+  useEffect(() => {
+    if (!isOneSignalConfigured()) return;
+    void initializeOneSignal().catch((error: unknown) => {
+      console.error('Unable to initialize OneSignal:', error);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user || !isOneSignalConfigured()) return;
+    void syncOneSignalSubscription(user).catch((error: unknown) => {
+      console.error('Unable to sync the OneSignal device subscription:', error);
+    });
+  }, [user?.uid]);
 
   // Lock background page scroll whenever a modal or bottom sheet is open
   useEffect(() => {
@@ -886,8 +907,8 @@ export function App() {
 
   const triggerTestNotification = async () => {
     if (user) {
-      const endpoint = await registerWebPush(user);
-      await sendWebPushTest(user, endpoint);
+      const subscriptionId = await registerOneSignalPush(user);
+      await sendOneSignalTest(user, subscriptionId);
       showToast('Server push test sent to this device.');
       return;
     }
@@ -897,7 +918,7 @@ export function App() {
 
   const handleSignOut = async () => {
     try {
-      if (user) await unregisterWebPush(user);
+      if (user && isOneSignalConfigured()) await unregisterOneSignalPush(user);
       await signOutUser();
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Unable to sign out right now.');

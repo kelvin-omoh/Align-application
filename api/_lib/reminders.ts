@@ -1,14 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-export interface PushSubscriptionData {
-  endpoint: string;
-  expirationTime?: number | null;
-  keys: {
-    p256dh: string;
-    auth: string;
-  };
-}
-
 export interface ReminderData {
   id: string;
   title: string;
@@ -16,15 +7,6 @@ export interface ReminderData {
   time: string;
   completed: boolean;
   fired?: boolean;
-}
-
-export function isPushSubscriptionData(value: unknown): value is PushSubscriptionData {
-  if (typeof value !== 'object' || value === null) return false;
-  const subscription = value as Record<string, unknown>;
-  if (typeof subscription.endpoint !== 'string') return false;
-  if (typeof subscription.keys !== 'object' || subscription.keys === null) return false;
-  const keys = subscription.keys as Record<string, unknown>;
-  return typeof keys.p256dh === 'string' && typeof keys.auth === 'string';
 }
 
 export function stableId(value: string): string {
